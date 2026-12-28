@@ -107,6 +107,8 @@ static class InterfaceTests
                 new() { QuadViews = QuadProvider.QuadViewsFoveated, FoveatedDlss = true, NeuralRendering = true }, new() { QuadViews = QuadProvider.PimaxNative, NeuralRendering = true },
                 new() { QuadViews = QuadProvider.PimaxNative, Runtime = RuntimeKind.SboysSteamVr }, new() { QuadViews = QuadProvider.PimaxNative, FoveatedDlss = true },
                 new() { QuadViews = QuadProvider.None, NeuralRendering = true, Runtime = RuntimeKind.SboysSteamVr },
+                // DLSS 5 on a monitor has a switch of its own, and neither switch turns the other place on.
+                new() { Desktop = true, NeuralRendering = true }, new() { Desktop = true, NeuralOnMonitor = true }, new() { NeuralOnMonitor = true },
                 eye with { PupilShift = true }, eye with { PupilShift = true, Desktop = true }, eye with { QuadViews = QuadProvider.PimaxNative, DepthBoost = true, DepthBoostMode = DepthBoostMode.Enhanced },
                 eye with { Gaze = GazeMode.Fixed, DepthBoost = true, PupilShift = true }, eye with { QuadViews = QuadProvider.None, DepthBoost = true, DepthBoostRealisticMax = 1.1 },
                 new() { ColorMode = ColorMode.Fix }, new() { ColorModeKey = "120:6" }, new() { ColorModeKey = "ctrl+shift+f12" }, new() { ColorModeKey = "0:3" }, new() { ColorModeKey = " junk " },
@@ -196,7 +198,7 @@ static class InterfaceTests
                     usesFoveatedFg:usesFoveatedFg(p), usesHudSymbology:usesHudSymbology(p), usesHeadsetPanel:usesHeadsetPanel(p), usesPeripheryStability:usesPeripheryStability(p), usesFarDepth:usesFarDepth(p), usesEvenLights:usesEvenLights(p), usesHeadFocus:usesHeadFocus(p), usesRecordersEmulatedLists:usesRecordersEmulatedLists(p),
                     usesBinauralAudio:usesBinauralAudio(p), usesHeadPosePublish:usesHeadPosePublish(p), usesFgModeKey:usesFgModeKey(p), startsNative:startsNative(p),
                     usesDlssImprovements:usesDlssImprovements(p), usesAnyDlssImprovement:usesAnyDlssImprovement(p), usesFrameGenFineTune:usesFrameGenFineTune(p), dlssParts:Object.fromEntries(DLSS_PARTS.map(k => [k, usesDlssPart(p, k)])),
-                    usesQuadFocus:usesQuadFocus(p), usesFocusDlssPreset:usesFocusDlssPreset(p), usesDlssViewPresets:Boolean(usesDlssViewPresets(p)), usesCpuOpt:usesCpuOpt(p)};
+                    neuralRuns:nr(p), usesQuadFocus:usesQuadFocus(p), usesFocusDlssPreset:usesFocusDlssPreset(p), usesDlssViewPresets:Boolean(usesDlssViewPresets(p)), usesCpuOpt:usesCpuOpt(p)};
                 })`, {profiles, window});
                 // The slider values of Pimax Play, 1 to 100, through each conversion.
                 const pimax = vm.runInNewContext(regions.join('\n') + `
@@ -255,7 +257,7 @@ static class InterfaceTests
                     ["usesRecordersEmulatedLists"] = p.UsesRecordersEmulatedLists, ["usesBinauralAudio"] = p.UsesBinauralAudio, ["usesHeadPosePublish"] = p.UsesHeadPosePublish,
                     ["usesFgModeKey"] = p.UsesFrameGenModeKey, ["startsNative"] = p.StartsNative,
                     ["usesDlssImprovements"] = p.UsesDlssImprovements, ["usesAnyDlssImprovement"] = p.UsesAnyDlssImprovement, ["usesFrameGenFineTune"] = p.UsesFrameGenFineTune,
-                    ["usesQuadFocus"] = p.UsesQuadFocus, ["usesFocusDlssPreset"] = p.UsesFocusDlssPreset, ["usesDlssViewPresets"] = p.UsesDlssViewPresets, ["usesCpuOpt"] = p.UsesCpuOpt,
+                    ["neuralRuns"] = p.NeuralRuns, ["usesQuadFocus"] = p.UsesQuadFocus, ["usesFocusDlssPreset"] = p.UsesFocusDlssPreset, ["usesDlssViewPresets"] = p.UsesDlssViewPresets, ["usesCpuOpt"] = p.UsesCpuOpt,
                 };
                 // Each part of DLSS improvements (the page's usesDlssPart over DlssParts.All) against its VrProfile.Uses* property.
                 var partUses = new Dictionary<string, bool> { ["dlssEdgeRepair"] = p.UsesDlssEdgeRepair, ["dlssLightMotion"] = p.UsesDlssLightMotion,

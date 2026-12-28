@@ -125,8 +125,8 @@ public sealed record VrProfile
     public RuntimeKind Runtime { get; init; } = RuntimeKind.Pimax;
     /// <summary>Optimizations only, for another headset or a monitor: DCS runs exactly as the user set it up (VR or not,
     /// with the OpenXR runtime and layers of the PC), and the app adds only the features that are not VR (Engine
-    /// Optimizations with the prefetch fix, CPU Boost, Free VRAM before flight): no runtime, layer or VR option of its
-    /// own. The VR settings stay in the profile for the next Pimax or Sboys flight; <see cref="ForLaunch"/> is what
+    /// Optimizations with the prefetch fix, CPU Boost, Free VRAM before flight) and, only when asked for with
+    /// <see cref="NeuralOnMonitor"/>, DLSS 5: no runtime, layer or VR option of its own. The VR settings stay in the profile for the next Pimax or Sboys flight; <see cref="ForLaunch"/> is what
     /// runs.</summary>
     public bool Desktop { get; init; }
     public QuadProvider QuadViews { get; init; } = QuadProvider.PimaxNative;
@@ -338,6 +338,13 @@ public sealed record VrProfile
     [WrittenWhenChanged] public int FoveatedDlssPeripheryPreset { get; init; } = 5;
     public static IReadOnlyList<int> FoveatedDlssPeripheryPresets { get; } = [5, 11, 12, 13];
     public bool NeuralRendering { get; init; }
+    /// <summary>DLSS 5 with <see cref="Desktop"/>, on DCS's whole picture. A choice of its own, off by default:
+    /// <see cref="NeuralRendering"/> is kept there for the next VR flight, so a profile saved before this existed never
+    /// starts DLSS 5 on the monitor by itself. Written only when on (older versions reject unknown keys).</summary>
+    [WrittenWhenChanged] public bool NeuralOnMonitor { get; init; }
+    /// <summary>DLSS 5 is on for what this profile launches: <see cref="NeuralRendering"/>, or with
+    /// <see cref="Desktop"/> <see cref="NeuralOnMonitor"/>.</summary>
+    [JsonIgnore] public bool NeuralRuns => Desktop ? NeuralOnMonitor : NeuralRendering;
     public bool QuadFocusAdapter { get; init; }
     // Used when the focus area source is this profile (or Pimax Play's settings cannot be read). The defaults are
     // Pimax Play's Fine values on a Crystal Super (0.66 / 0.20 per side shares left out, gaze scale 0.25, periphery
@@ -1257,14 +1264,15 @@ public sealed record VrProfile
     /// blending, in focus radii), at most Cheeky's 0.45 (wide enough for Quad Views' own band).</summary>
     public double NeuralEdgeFeather => Math.Min(0.45, 2 * QuadEdgeBlend);
     /// <summary>What a launch runs: with <see cref="Desktop"/> (Optimizations only) the VR features are off, whatever the
-    /// profile keeps for the next VR flight; otherwise the profile itself.</summary>
+    /// profile keeps for the next VR flight, and DLSS 5 follows <see cref="NeuralOnMonitor"/>; otherwise the profile
+    /// itself.</summary>
     /// <remarks>Engine Optimizations on with no part on (<see cref="EnginePartsOn"/>, GitHub #34): launched as with them off,
     /// so no hook, loader, payload or ini is installed for nothing (or the module runs Perception-only for another feature).
     /// Turning a part on changes the plan, so the next Apply or Launch installs the module again.</remarks>
     public VrProfile ForLaunch()
     {
         var launch = Desktop
-            ? this with { QuadViews = QuadProvider.None, NeuralRendering = false, FoveatedDlss = false, FrameGen = FrameGeneration.Off, QuadFocusAdapter = false, PauseTobiiDesktop = false }
+            ? this with { QuadViews = QuadProvider.None, NeuralRendering = NeuralOnMonitor, FoveatedDlss = false, FrameGen = FrameGeneration.Off, QuadFocusAdapter = false, PauseTobiiDesktop = false }
             : this;
         return launch.EngineOptimizations && !launch.EnginePartsOn ? launch with { EngineOptimizations = false } : launch;
     }

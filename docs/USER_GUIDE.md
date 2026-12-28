@@ -197,6 +197,7 @@ A headset with a runtime of its own (Varjo, Windows Mixed Reality; for a Pico se
 - **Engine Optimizations** and **CPU Boost**;
 - **Free video memory** under Flight helpers;
 - **DLSS improvements**, when DCS upscales with DLSS;
+- **DLSS 5**, off until you turn it on here (see [DLSS 5](#dlss-5));
 - **3D headphone audio**.
 
 The app does not touch DCS's VR, frame limit or vertical sync options. Choosing your headset again brings your VR features back as they were.
@@ -476,6 +477,8 @@ The presets need the bundled Quad Views. Another letter chosen in flight applies
 
 NVIDIA's neural rendering of light and materials. With Quad Views it works on the focus area; DCS's own DLSS keeps running as usual.
 
+**On a monitor**, with [Optimizations only](#optimizations-only-any-other-headset-or-no-vr), DLSS 5 works on the whole picture and has a switch of its own, off by default: the one of your VR profile does not turn it on there. Launch DCS sets Upscaling to DLSS in DCS while it is on; Back to stock DCS puts your setting back. **Experimental**: not flown on a monitor yet.
+
 **The DLSS 5 file: bring your own.** You need NVIDIA's `nvngx_dlssnr.dll`, version **310.8** or **310.9**. It is not included, NVIDIA does not offer it for download on its own, and DCS Control cannot provide it or point you to one. It is not `nvngx_dlss.dll`, the DLSS file games ship. While it is missing, the page shows its name with **Copy**, to search the web for it. Choose it once with **Browse**, or let **Read settings from this PC** find it: the app checks it and keeps a copy for all presets. A file that does not fit is refused with the reason.
 
 **RTX 20, 30 and 40 cards.** NVIDIA's file runs on RTX 50 cards only. Community patches make it run on older RTX cards, and DCS Control accepts such a file when you choose it with **Browse**. It is not NVIDIA's release and DCS Control cannot check that it is safe: use only a source you trust, at your own risk. You need a `.dll` file, never an installer. On an RTX 50 card use NVIDIA's original file.
@@ -718,7 +721,7 @@ While DCS runs, settings marked **Live** change within about a second. **Change 
 
 ### Can I use DCS Control without VR?
 
-Yes. Choose **Optimizations only** in the headset menu. Engine Optimizations, CPU Boost, Free video memory, DLSS improvements and 3D headphone audio work on a monitor. This choice does not switch VR off in DCS. To fly on the monitor and keep your VR profile, use **Launch in 2D**.
+Yes. Choose **Optimizations only** in the headset menu. Engine Optimizations, CPU Boost, Free video memory, DLSS improvements, DLSS 5 and 3D headphone audio work on a monitor. This choice does not switch VR off in DCS. To fly on the monitor and keep your VR profile, use **Launch in 2D**.
 
 ### Which headsets work?
 

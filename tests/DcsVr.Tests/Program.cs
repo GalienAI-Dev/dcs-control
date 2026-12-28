@@ -101,6 +101,7 @@ DcsVr.Tests.ProfileTests.Register();
 DcsVr.Tests.ProfileMigrationTests.Register();
 DcsVr.Tests.FrameGenTests.Register();
 DcsVr.Tests.DlssTests.Register();
+DcsVr.Tests.MonitorDlss5Tests.Register();
 DcsVr.Tests.DcsProcessTests.Register();
 DcsVr.Tests.FlightLogTests.Register();
 DcsVr.Tests.DiagnosticsTests.Register();

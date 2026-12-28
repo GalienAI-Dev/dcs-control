@@ -231,10 +231,10 @@ function featureSummary(key, p) {
     return `${gaze} · ${setHere}`;
   }
   if (key === 'dlss') {
-    if (!p.neuralRendering) return foveatedSr(p) ? 'Foveated Super Resolution on · DLSS 5 off' : usesAnyDlssImprovement(p) ? 'DLSS 5 off · DLSS improvements on' : 'Original image';
-    const area = p.quadFocusAdapter ? (p.neuralFocusArea < 100 ? `Central ${p.neuralFocusArea}% of the focus area` : 'Whole focus area') : 'Whole view';
+    if (!nr(p)) return !p.desktop && foveatedSr(p) ? 'Foveated Super Resolution on · DLSS 5 off' : usesAnyDlssImprovement(p) ? 'DLSS 5 off · DLSS improvements on' : 'Original image';
+    const area = p.desktop ? 'Whole picture' : p.quadFocusAdapter ? (p.neuralFocusArea < 100 ? `Central ${p.neuralFocusArea}% of the focus area` : 'Whole focus area') : 'Whole view';
     // A missing runtime file is the note under it.
-    return [area, p.neuralStyle, foveatedSr(p) ? 'Foveated Super Resolution' : null].filter(Boolean).join(' · ');
+    return [area, p.neuralStyle, !p.desktop && foveatedSr(p) ? 'Foveated Super Resolution' : null].filter(Boolean).join(' · ');
   }
   if (key === 'framegen') {
     if (p.frameGen === 'Off') return 'Rendered frames only';
@@ -260,13 +260,13 @@ function featureNotes(p) {
   if (pimaxSource(p) && state?.pimax && !state.pimax.found) notes.quad.push(['needs','Pimax Play values not found.','foveaSource','Open']);
   { const large = largeFocusNotice(p); if (large) notes.quad.push(['needs',`Very large focus area: ${Math.round(large.w*100)}% × ${Math.round(large.h*100)}%.`,'foveaSource','Open','keepFocus']); }
   // The app keeps a verified copy of the runtime file, so it is asked for only when there is neither that copy nor a file of the profile's own.
-  if (p.neuralRendering && !p.neuralRuntimePath && !state?.savedRuntime) notes.dlss.push(['needs','DLSS 5 file missing.','neuralRuntimePath','Select file']);
+  if (nr(p) && !p.neuralRuntimePath && !state?.savedRuntime) notes.dlss.push(['needs','DLSS 5 file missing.','neuralRuntimePath','Select file']);
   if ((p.cpuBoost && p.boostElevated) || (p.pauseTobiiDesktop && !p.desktop && !noPimax(p))) notes.boost.push(['info','Asks for administrator rights (UAC) at launch.']);
   // A card with 16 GB or less (C# VramAdvice): the lighter choice, here and in Guided setup. Nothing on larger cards.
-  const gb = state?.gpu?.lowVram && !p.desktop ? state.gpu.vramGb : null;
+  const gb = state?.gpu?.lowVram ? state.gpu.vramGb : null;
   // Short like every note here (the smoke keeps them within 40 characters); Checks says the rest.
-  if (gb && p.neuralRendering) notes.dlss.push(['info',`${gb} GB card: DLSS 5 adds about 1.5 GB.`]);
-  if (gb && p.frameGen !== 'Off') notes.framegen.push(foveatedFgCan(p) && !p.frameGenFoveated
+  if (gb && nr(p)) notes.dlss.push(['info',`${gb} GB card: DLSS 5 adds about 1.5 GB.`]);
+  if (gb && !p.desktop && p.frameGen !== 'Off') notes.framegen.push(foveatedFgCan(p) && !p.frameGenFoveated
     ? ['info',`${gb} GB card: Foveated FG can save VRAM.`,'frameGenFoveated','Open']
     : !usesFoveatedFg(p) && !p.frameGenLowMemory ? ['info',`${gb} GB card: Low-memory FG can help.`,'frameGenLowMemory','Open']
     : ['info',`${gb} GB card: may run short of memory.`]);
