@@ -13,7 +13,7 @@
 ## Does it work for me?
 
 **Without VR?**
-Yes. Choose **Optimizations only**: Engine Optimizations, CPU Boost, DLSS improvements and 3D headphone audio all work on a monitor.
+Yes. Choose **Optimizations only**: Engine Optimizations, CPU Boost, DLSS improvements, the color modes, G vision and 3D headphone audio all work on a monitor.
 
 **In multiplayer?**
 Many pilots report that it passes the server's Integrity Check. I build and test it in single player, and each server sets its own rules, so you use it online at your own risk. [What it adds to DCS](docs/USER_GUIDE.md#multiplayer-and-integrity-check).

@@ -86,6 +86,7 @@ void EndFrame() {
   hmdtr::FrameEnd(s.frame, s.hmdOrd, s.lastHmdCount, g_hmdOffset.load(std::memory_order_relaxed));  // #64 round 5
   s.lastHmdCount = s.hmdOrd;
   s.hmdOrd = 0;
+  cpass::MonitorFrameEnd();
   g_cpSynced = true;  // R46: hmdOrd counts from a frame start from here on
   s.content = false;
   g_dlssSeen[0] = g_dlssSeen[1] = false;

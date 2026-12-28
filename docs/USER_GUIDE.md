@@ -80,7 +80,7 @@ No headset, or one that is not listed below? Choose **Optimizations only**: DCS 
 | **Quad Views** | DCS draws a sharp *focus area* where you look (eye tracked, or fixed in the center) and a lighter *periphery* around it. |
 | **Frame generation** | Generated frames fill the gaps between DCS's own. With Only when needed it pauses while DCS keeps up. |
 | **DLSS 5** | NVIDIA's neural rendering of light and materials, on the focus area. You bring the NVIDIA file. |
-| **Color and vision, Depth** | Color fixes for DCS in VR, night vision, glare, G vision, and more natural depth. |
+| **Color and vision, Depth** | Color fixes for DCS, night vision, glare, G vision, and more natural depth. |
 
 On the **Meta Quest 3** the focus area stays in the center and the features that follow your eyes are off (see [Quest 3 through Virtual Desktop](#quest-3-through-virtual-desktop)). On the **Meta Quest Pro** it follows your eyes. With a [SteamVR headset](#steamvr-headset) or [Meta Quest (Link)](#meta-quest-link) it starts in the center; with eye tracking you can let it follow your eyes.
 
@@ -197,6 +197,7 @@ A headset with a runtime of its own (Varjo, Windows Mixed Reality; for a Pico se
 - **Engine Optimizations** and **CPU Boost**;
 - **Free video memory** under Flight helpers;
 - **DLSS improvements**, when DCS upscales with DLSS;
+- **Color**, **Night vision and glare** and **G vision** under Color and vision, on the monitor too;
 - **3D headphone audio**.
 
 The app does not touch DCS's VR, frame limit or vertical sync options. Choosing your headset again brings your VR features back as they were.
@@ -504,14 +505,14 @@ Lighter DLSS in the periphery, for stereo **without** Quad Views. With Quad View
 
 ![Color](screenshots/visual-realism.png)
 
-Color correction in the headset. Off by default, about 0.05–0.1 ms per frame.
+Color correction, in the headset or on a monitor. Off by default, about 0.05–0.1 ms per frame.
 
 - **Color mode**: **Fix** gives deeper blacks and both eyes the same brightness. **Enhanced** adds film-like color, warmer light at sunrise and sunset, and eyes that adapt to light and dark; Night vision and Light glare come with it. **Off** is DCS's own picture.
 - Fix and Enhanced each have their own **Brightness**, **Night brightness**, **Saturation**, **Golden-hour warmth** and **Adaptation**.
 - **Panel color correction**: for oversaturated colors on Crystal Super panels. Use this correction or Pimax's, not both.
 - The **Color mode key** (none set; Alt+Shift+F9 is free) goes through Off, Fix and Enhanced.
 
-Turn off **Color Grading** in DCS's graphics settings to use Fix or Enhanced. The effects under Color and vision, Far depth, Helmet symbols and Sharp HUD don't work with **MSAA**: set Anti-aliasing in DCS to DLAA, DLSS or off.
+Turn off **Color Grading** in DCS's graphics settings to use Fix or Enhanced. The effects under Color and vision, Far depth, Helmet symbols and Sharp HUD don't work with **MSAA**: set Anti-aliasing in DCS to DLAA, DLSS or off. To see the colors and G vision on a monitor, choose **Optimizations only**. There they don't work with ReShade or another D3D wrapper in DCS's `bin` folder.
 
 ### Light fixes
 
@@ -536,7 +537,7 @@ Both work with **Enhanced** and are on there. Turn either off on this page.
 
 ### G vision
 
-Gray-out, tunnel vision and blackout under G, and a red tint below about −2 G. It works together with DCS's own G effect: **DCS G effect** on **Auto** follows the G-EFFECT option in DCS. **G vision strength** 1 allows a full blackout. With eye tracking the tunnel follows your gaze. In multiplayer the server must allow the export of your own aircraft's data.
+Gray-out, tunnel vision and blackout under G, and a red tint below about −2 G. It works together with DCS's own G effect: **DCS G effect** on **Auto** follows the G-EFFECT option in DCS. **G vision strength** 1 allows a full blackout. With eye tracking the tunnel follows your gaze; on a monitor it stays in the center. In multiplayer the server must allow the export of your own aircraft's data.
 
 ### Eye-focus blur
 

@@ -289,7 +289,7 @@ static class PerceptionTests
             string Ini(VrProfile p) => WithoutEvenLights(ConfigurationWriters.DcsQvCull(p)).ReplaceLineEndings("\n");
             // Everything off (or unable to run): [Color] exactly as before Visual realism, no new section, and no value leaks in.
             foreach (var off in new[] { new VrProfile(), vr with { EngineOptimizations = true }, vr with { DepthBoost = true }, vr with { GazeDof = true, Gaze = GazeMode.Fixed, Runtime = RuntimeKind.VirtualDesktop },
-                vr with { Desktop = true, EngineOptimizations = true, ColorMode = ColorMode.Enhanced, GVision = true, ColorModeKey = "120:6" } })
+                vr with { Desktop = true, EngineOptimizations = true, GazeDof = true } })
             {
                 var ini = Ini(off);
                 Require(ini.Contains("\n\n[Color]\nModeKey=0:0\n\n[Perception]\n") &&!ini.Contains("[ColorFix]") && !ini.Contains("[ColorEnhanced]") && !ini.Contains("[VrFx]"), "all off: [Color] as before");
@@ -348,8 +348,45 @@ static class PerceptionTests
                 Require(module is not null && plan.Files.Any(f => f.Path.EndsWith(Path.Combine("Hooks", "DcsQvCull.lua"))) && plan.Files.Any(f => f.Path.EndsWith("DcsQvCullPayload.dll")), "the module for a visual feature alone");
                 Require(Encoding.Unicode.GetString(module!.Content.AsSpan(2)).ReplaceLineEndings("\n").Contains("PerceptionOnly=1\n"), "in its Perception-only mode");
             }
-            foreach (var off in new[] { vr, vr with { Desktop = true, ColorMode = ColorMode.Fix, GVision = true } })
+            foreach (var off in new[] { vr, vr with { Desktop = true, GazeDof = true } })
                 Require(!planner.Build(off, inventory, Path.Combine(root, "visual/managed-off")).Files.Any(f => f.Path.EndsWith("DcsQvCull.ini")), "no module while nothing visual runs");
+        });
+        Test("Visual realism on a monitor: the colour modes, Night vision, Light glare and G vision write what they write in VR, and [Color] Monitor=1; what needs a headset stays off", () =>
+        {
+            var vr = new VrProfile { QuadViews = QuadProvider.PimaxNative, Gaze = GazeMode.EyeTracked, EvenLightsCity = false, EvenLightsStars = false, EvenLightsSun = false };
+            string Ini(VrProfile p) => ConfigurationWriters.DcsQvCull(p).ReplaceLineEndings("\n");
+            // The lines of one section, comments left out.
+            string[] Section(string ini, string name) => ini.Split("\n").SkipWhile(l => l != "[" + name + "]").Skip(1).TakeWhile(l => !l.StartsWith('[')).Where(l => l.Length > 0 && l[0] != ';').ToArray();
+            var custom = vr with { ColorEnhancedExposureEv = -0.5, NightVisionStrength = 0.6, GlareStrength = 0.55, GVisionStrength = 0.7, GVisionTolerance = 6 };
+            foreach (var on in new[] { custom with { ColorMode = ColorMode.Fix }, custom with { ColorMode = ColorMode.Enhanced }, custom with { ColorMode = ColorMode.Enhanced, NightVision = false, Glare = false },
+                custom with { ColorModeKey = "120:6" }, custom with { GVision = true, GVisionUseGaze = false }, custom with { ColorMode = ColorMode.Fix, GVision = true, GVisionUseGaze = false, GVisionMode = GVisionMode.Full } })
+            {
+                string headset = Ini(on), monitor = Ini(on with { Desktop = true });
+                Require(!headset.Contains("\nMonitor="), "VR: no Monitor key");
+                Require((on with { Desktop = true }).UsesEngineModule && monitor.Contains("PerceptionOnly=1\n") && Section(monitor, "Color").Contains("Monitor=1"), "a monitor: the module, with Monitor=1");
+                Require(Section(monitor, "Color").Where(l => l != "Monitor=1").SequenceEqual(Section(headset, "Color")), "[Color] otherwise as in VR");
+                foreach (var name in new[] { "ColorFix", "ColorEnhanced", "VrFx" }) Require(Section(monitor, name).SequenceEqual(Section(headset, name)), "[" + name + "] as in VR");
+            }
+            var enhanced = Section(Ini(custom with { Desktop = true, ColorMode = ColorMode.Enhanced }), "ColorEnhanced");
+            Require(new[] { "ExposureEV=-0.5", "NightVision=1", "NightVisionStrength=0.6", "Glare=1", "GlareStrength=0.55" }.All(enhanced.Contains), "Enhanced on a monitor: the pilot's values");
+            var g = Section(Ini(custom with { Desktop = true, GVision = true }), "VrFx");
+            Require(new[] { "GVision=1", "GVisionStrength=0.7", "GVisionTolerance=6", "GazeDof=0" }.All(g.Contains), "G vision on a monitor: the pilot's values");
+            // What needs the headset: its panel's correction, the gaze and the light fixes for Quad Views.
+            var all = custom with { Desktop = true, ColorMode = ColorMode.Enhanced, GVision = true, GVisionUseGaze = true, GazeDof = true, PanelGamut = 1, EvenLightsCity = true, EvenLightsStars = true, EvenLightsSun = true };
+            Require(!all.UsesGazeDof && !all.UsesGazePublish && !all.UsesPerceptionLayer && !all.UsesPanelGamut && !all.UsesEvenLights, "no gaze, panel correction or light fix on a monitor");
+            Require(!Ini(all).Contains("PanelGamut") && Ini(all).Contains("\nGazeDof=0\n") && Ini(all with { Desktop = false }).Contains("\nPanelGamut=1\n"), "PanelGamut in VR only");
+            // The module, and no OpenXR layer, is deployed for one of them alone.
+            var exe = Make("monitor/game/bin/DCS.exe", "fixture"); var engine = Path.GetDirectoryName(Make("monitor/components/dcsqvcull/DcsQvCull.dll", "loader"))!;
+            Make("monitor/components/dcsqvcull/DcsQvCullPayload.dll", "payload"); Make("monitor/components/dcsqvcull/DcsQvCull.lua", "-- hook");
+            var planner = new DeploymentPlanner(new(null, null, null, PupilShiftDll: Make("monitor/components/pupilshift/XR_APILAYER_DCSVR_pupil_shift.dll", "layer"), EngineDirectory: engine));
+            var inventory = new InventorySnapshot { DcsExecutable = exe, OptionsPath = Make("monitor/sg/DCS/Config/options.lua", "options = {\n\t[\"VR\"] = {\n\t\t[\"enable\"] = false,\n\t},\n}\n") };
+            foreach (var (on, index) in new[] { vr with { ColorMode = ColorMode.Fix }, vr with { ColorMode = ColorMode.Enhanced }, vr with { GVision = true } }.Select((p, i) => (p with { Desktop = true }, i)))
+            {
+                var plan = planner.Build(on, inventory, Path.Combine(root, "monitor/managed-" + index));
+                Require(plan.Files.Any(f => f.Path.EndsWith("DcsQvCullPayload.dll")) && !plan.Files.Any(f => f.Path.Contains("pupil_shift")), "the module alone");
+                Require(Encoding.Unicode.GetString(plan.Files.Single(f => f.Path.EndsWith("DcsQvCull.ini")).Content.AsSpan(2)).Contains("Monitor=1"), "with Monitor=1");
+            }
+            Require(LiveSettings.IsLiveKey(LiveSettings.EngineFile, "Color.Monitor", "0", "1"), "live");
         });
         Test("Visual realism: the pupil shift layer publishes the gaze for eye-focus blur and G vision, without Depth boost and without taking DCS's IPD", () =>
         {

@@ -57,6 +57,17 @@ static class LiveComponentTests
             Require(LiveSettings.DlssFixesInstalled(old) && !LiveSettings.DlssOutsideEngineInstalled(old) && !dlss.Any(oldFields.Contains), "earlier payload without the engine: they wait");
             Require(dlss.All(LiveSettings.AvailableFields(monitor with { EngineOptimizations = true }, old).Contains), "with Engine Optimizations the earlier payload still takes them live");
         });
+        Test("Visual realism on a monitor Live: the colour modes and G vision change while DCS runs, the light fixes for Quad Views are not offered", () =>
+        {
+            var f = E2e("visual-monitor-live");
+            var monitor = ProfileValidation.ResolveFeatures(new VrProfile { Id = "e2e-visual-monitor-live", Name = "Colours live", Desktop = true, ColorMode = ColorMode.Fix, FoveaSource = FoveaSource.Profile, RefreshFromHeadset = false });
+            Require(monitor.UsesEngineModule && f.Service.SyncApplied(monitor, E2eInventory(f)).Kind == LaunchSyncKind.Applied, "applied: the module for a colour mode alone");
+            var fields = LiveSettings.AvailableFields(f.Service.ReadAppliedProfile()!.Profile, f.Service.Originals.ReadCurrent()!);
+            Require(new[] { "colorEnhancedSaturation", "nightVision", "glare", "gVision", "gVisionStrength" }.All(fields.Contains) && !fields.Contains("evenLightsCity"), "offered live: " + string.Join(",", fields));
+            var result = f.Service.ApplyLive(monitor with { ColorMode = ColorMode.Enhanced, GVision = true }, E2eInventory(f));
+            var ini = IniFile.Parse(File.ReadAllText(f.Service.Originals.ReadCurrent()!.Entries.Single(e => Path.GetFileName(e.Path) == "DcsQvCull.ini").Path));
+            Require(result.Waiting.Count == 0 && ini["Color.Mode"] == "2" && ini["Color.Monitor"] == "1" && ini["VrFx.GVision"] == "1", "written while DCS runs, waiting: " + string.Join(",", result.Waiting));
+        });
         Test("Packed distant trees Live (REVIEW_R10 #7): BillboardPack=272 only to a payload with flat packing; an earlier one gets 16, so its G-buffer trees stay packed", () =>
         {
             // The pure rule: only 272 becomes 16, and only for a payload without the contract.

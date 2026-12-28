@@ -453,7 +453,7 @@ public static class LiveSettings
             // The DLSS page: with Engine Optimizations as before, without them only with a payload that ticks the DLSS parts
             // in its Perception-only mode (0.7.4); in VR or on a monitor.
             Kind.Dlss => (launch.EngineOptimizations || DlssOutsideEngineInstalled(journal)) && (dlssFixes || !DlssFixFields.Contains(f.Name)),
-            Kind.Visual => !launch.Desktop && (!EvenLightsFields.Contains(f.Name) || EvenLightsInstalled(journal)),
+            Kind.Visual => !EvenLightsFields.Contains(f.Name) || !launch.Desktop && EvenLightsInstalled(journal),
             // With foveated frame generation, bidirectional flow also picks how the strip a fast eye move uncovers is
             // filled (foveated_uncovered_fill), which OFXR reads at start: the whole file waits.
             // The quality options only with an OFXR that reads them.
@@ -529,7 +529,7 @@ public static class LiveSettings
         // 0.7: water no-submit (hot reload), early shaders (worker tick). [Views] ThreeViews is parked: the app no longer writes it.
         "Water.SkipHiddenWater", "D3D.EarlyShaders",
         // Small exact levers, second round: the worker applies them within a second (main/worker.inc Apply2, ApplyR90Config).
-        "D3D.PassInfoCache", "Color.CheckBoundCache", "Log.Census",
+        "D3D.PassInfoCache", "Color.CheckBoundCache", "Color.Monitor", "Log.Census",
         // [D3D] ChainFast / ShaderFast: re-applied by the worker every second (worker.inc). Off takes effect at once. On: kinds
         // DCS creates afterwards are taken at creation, the ones it made earlier by the bind-time identification, which counts
         // only flight time (180 s) and, once ended with kinds missing, opens again at the next mission load (regfix 82c5345).
