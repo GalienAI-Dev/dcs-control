@@ -230,7 +230,7 @@ function updateControls() {
   // The Sboys driver is only needed on the Sboys route.
   $('sboysCard').hidden = headsetOf(profile) !== 'SboysSteamVr' || Boolean(profile.desktop);
   renderHeadsetSoftware(); renderAddOns(); renderSuiteNote();
-  renderCadence();
+  renderCadence(); renderScreen();
   // A folded program list can be opened and read while its setting is greyed out, but not while a command runs.
   fields.forEach(f => { if (f.listSummary) f.listSummary.disabled = busy; });
   document.querySelectorAll('#addOnList input').forEach(i => { i.disabled = busy; });
@@ -273,6 +273,22 @@ function renderAddOns() {
     : items.map(a => `<div class="addon-row ${escape(a.state)}"><div class="addon-text"><b>${escape(a.title)}</b><span class="fine">${escape(a.note)}</span></div>`
       + (a.canTurnOff ? `<label class="addon-off"><input type="checkbox" class="switch" role="switch" data-off="${escape(a.name)}"${layerOffForDcs(profile, a.name) ? ' checked' : ''}${busy ? ' disabled' : ''} aria-label="${escape(a.title)}: off for DCS"><span>Off for DCS</span></label>` : '') + '</div>').join('');
   if (list.dataset.html !== html) { list.dataset.html = html; list.innerHTML = html; }
+}
+/** What Launch DCS sets DCS's limit to on a monitor (C# ScreenPacing.RequestedCap); null: DCS keeps its own. */
+const screenCap = (p, hz) => { const at = v => hz > 0 ? Math.min(300, Math.max(30, v)) : null;
+  return !p.desktop ? null : p.screenFpsLimit === 'MatchMonitor' ? at(hz) : p.screenFpsLimit === 'BelowMonitor' ? at(hz - 3) : p.screenFpsLimit === 'Custom' ? p.screenFpsCap : null; };
+/** Screen: the numbers, and every feature a monitor has, with its key. */
+function renderScreen() {
+  if (!profile.desktop) return;
+  const hz = state?.screenHz ?? null, cap = screenCap(profile, hz), own = Number(state?.ownFrameLimit) || null, vsync = dcsSetting('graphics.sync');
+  const metrics = [['Main monitor',hz ? hz+' Hz' : 'Unknown',hz ? 'As Windows reports it.' : 'Windows does not report a refresh rate now.'],
+    ['DCS frame limit',(cap ?? own) ? (cap ?? own)+' FPS' : 'Not set',cap !== null ? 'Set in DCS at launch.' : own ? 'Your own limit in DCS.' : 'DCS has no limit set.'],
+    ['VSync',profile.screenDisableVSync ? 'Off' : vsync === 'true' ? 'On' : vsync === 'false' ? 'Off' : 'Unknown',profile.screenDisableVSync ? 'Turned off in DCS at launch.' : 'As it is set in DCS.']];
+  $('screenMetrics').innerHTML = metrics.map(b => `<div class="budget"><span>${b[0]}</span><b>${b[1]}</b><p>${b[2]}</p></div>`).join('');
+  const rows = Object.values(UI.groups).filter(g => g.feature && !groupHidden(g.id, profile)).map(g => `<tr><th scope="row"><button type="button" class="link-button" data-open-group="${g.id}">${escape(g.name)}</button></th><td>${groupOn(g.id, profile) ? '<small class="good">On</small>' : 'Off'}</td><td>${escape(g.get)}</td>`
+    + `<td>${g.key ? `${escape(hotkeyText(profile[g.key], HOTKEYS[g.key].fallback))} <button type="button" class="link-button" data-reveal="${g.key}" aria-label="Change the key of ${escape(g.name)}">Change</button>` : ''}</td></tr>`).join('');
+  const html = `<table><thead><tr><th scope="col">Feature</th><th scope="col">Now</th><th scope="col">You get</th><th scope="col">Key in flight</th></tr></thead><tbody>${rows}</tbody></table>`, box = $('screenFeatures');
+  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
 }
 function renderCadence() {
   // multiplier: the most displayed frames per rendered frame; target: what DCS should render (FramePacing.CapDivider),
