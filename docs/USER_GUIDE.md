@@ -182,7 +182,7 @@ Closing it before **Launch DCS** writes nothing.
 ### The window
 
 - **Top bar**: your headset, the preset in use, and **Launch DCS**, the one button you need. The menu beside it has **Launch in 2D**, **Apply only** (writes the settings without starting DCS), **Files Launch DCS writes**, **Back to stock DCS** and **End DCS**. While DCS runs, **Change live** turns live changes on or off ([Live changes](#live-changes-while-dcs-runs)).
-- **Page list**: Home, Performance, Picture, Color and vision, Depth, Sound, Keys and panel, then In flight, Last flight, Presets, VR add-ons, Setup and Help. A page with several features has a tab for each. With Optimizations only, what needs a headset is hidden.
+- **Page list**: Home, Screen (with Optimizations only), Performance, Picture, Color and vision, Depth, Sound, Keys and panel, then In flight, Last flight, Presets, VR add-ons, Setup and Help. A page with several features has a tab for each. With Optimizations only, what needs a headset is hidden.
 - **Settings**: the main ones are on the page. The ones you rarely touch are under **Advanced**. A greyed-out setting says what it is waiting for.
 - **Undo**: when you change something, a bar names it, with **Undo** next to it. **Review** lists all changes, each with **Put back**. **Back to the last launch** brings back the settings DCS last started with.
 - **Search** finds settings and actions, also by everyday words such as *stutter* or *shimmer*.
@@ -201,7 +201,12 @@ A headset with a runtime of its own (Varjo, Windows Mixed Reality; for a Pico se
 - **Color**, **Night vision and glare** and **G vision** under Color and vision, on the monitor too;
 - **3D headphone audio**.
 
-The app does not touch DCS's VR, frame limit or vertical sync options. Choosing your headset again brings your VR features back as they were.
+The **Screen** page is for DCS on a monitor. It lists what works there, with the keys in flight, and has two settings of its own:
+
+- **Monitor frame limit**: **Match monitor** sets DCS's limit to the refresh rate of your main monitor, **Just below** to 3 FPS less (for G-SYNC and FreeSync), **Custom** to your own value.
+- **Turn off VSync on the monitor**: less delay, but the picture can tear.
+
+Both are off at first: until you choose one, the app does not touch DCS's frame limit or vertical sync, and never its VR options. If you fly in VR with this choice, leave them as they are. Choosing your headset again brings your VR features back as they were.
 
 ### Quest 3 through Virtual Desktop
 

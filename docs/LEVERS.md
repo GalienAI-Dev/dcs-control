@@ -485,6 +485,8 @@ in `src/DcsVr.Core/Models.cs`.
 | Unload the menu hangar | unloadMenuHangar | off | The engine module gives DCS an empty VR menu scene when a mission begins to load and the menu's own at its end (DCS's exported `UI_VRScene::changeScene`, called by `src/menu_scene.h`; nothing hooked). | Visualizer.dll | yes (2.9.34, flown 2026-12-20) | - | No gain: swapped in and out 4 times in one flight, 55.8-56.0 fps and 18,865-18,875 MB of video memory both ways (2026-12-20, A-10C II, frame generation off). Back as an option on 2026-12-25 because users ask for it |
 | Switch monitor mode during flight | lowerMonitor, flightDisplayWidth, flightDisplayHeight, flightDisplayRefresh | off, 1920x1080 @ 60 | Changes the monitor mode while DCS runs. | independent | yes | - | shipped |
 | Frame limit; custom limit | fpsLimit, renderedFpsCap | Keep, 45 | DCS frame cap (options.lua / autoexec.cfg). | independent | yes | - | shipped |
+| Monitor frame limit; custom limit | screenFpsLimit, screenFpsCap | Keep, 60 | `graphics.maxFPS` in options.lua from the main monitor's refresh rate, 3 FPS under it, or your own value. | Optimizations only | yes | - | built, not flown |
+| Turn off VSync on the monitor | screenDisableVSync | off | `graphics.sync=false` in options.lua. | Optimizations only | yes | - | built, not flown |
 | Headset refresh | refreshFromHeadset, headsetRefreshHz | on, 90 Hz | Refresh source for pacing. | independent | yes | - | shipped |
 | Disable desktop VSync | disableDcsVSync | off | `graphics.sync=false` in options.lua. | independent | yes | - | shipped |
 | Eye distance | eyeDistance, eyeDistanceMm | Headset, 64 mm | The headset's own, DCS custom IPD (options.lua) or manual (pupil shift layer). | independent | yes | - | shipped |

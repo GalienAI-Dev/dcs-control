@@ -148,7 +148,9 @@ public sealed class DeploymentPlanner(ComponentLocations components)
                  && current.Get("VR", "openxr_quadView") is not null) Require("VR.openxr_quadView", false);
         // Cheeky and DLSS 5 work on DCS's DLSS Super Resolution.
         if (profile.UsesCheeky) Require("graphics.Upscaling", "DLSS");
-        // Frame pacing is set for the headset; on a monitor DCS keeps the user's own frame cap and vertical sync.
+        // On a monitor DCS keeps the user's own frame cap and vertical sync, unless the Screen page sets them.
+        if (ScreenPacing.RequestedCap(profile) is { } screenCap) optionChanges["graphics.maxFPS"] = screenCap;
+        if (profile.Desktop && profile.ScreenDisableVSync) optionChanges["graphics.sync"] = false;
         if (!profile.Desktop && FramePacing.RequestedCap(profile) is { } fpsCap) optionChanges["graphics.maxFPS"] = fpsCap;
         if (!profile.Desktop && profile.DisableDcsVSync) optionChanges["graphics.sync"] = false;
         // The DCS launcher restarts DCS.exe --restarted when Play is pressed, breaking away from any job object; inside a

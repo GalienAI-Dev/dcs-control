@@ -4,6 +4,7 @@
  * the profile and the commands are in the scripts after it; app.js calls initializeLayout(). */
 const ICONS = {
   home:'M3.5 16.5a8.5 8.5 0 1 1 17 0 M12 16.5l4.2-5.8 M6.3 11.4l1.1.7 M12 8.2v1.3 M17.7 11.4l-1.1.7 M13.3 16.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0Z M5 20h14',
+  screen:'M3 4.5h18v12H3Z M9 20h6 M12 16.5V20',
   performance:'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z M12 3v2.6 M12 18.4V21 M3 12h2.6 M18.4 12H21 M5.6 5.6l1.9 1.9 M16.5 16.5l1.9 1.9 M5.6 18.4l1.9-1.9 M16.5 7.5l1.9-1.9',
   boost:'M6 6h12v12H6Z M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3 M12.8 8.5 10.2 12.3h3.6l-2.6 3.7',
   picture:'M3 8V5a2 2 0 0 1 2-2h3 M16 3h3a2 2 0 0 1 2 2v3 M21 16v3a2 2 0 0 1-2 2h-3 M8 21H5a2 2 0 0 1-2-2v-3 M6 12c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4s-4.4-1.3-6-4Z M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
@@ -31,7 +32,7 @@ const sectionOf = id => UI.sections.find(s => s.id === id || s.tabs.includes(id)
 /** The names earlier versions gave their pages, with the block they are now. */
 const PLACES = {overview:['home'], foveation:['quad'], visual:['color'], osd:['keys'], perception:['far'], diagnostics:['help','checksBlock'], checks:['help','checksBlock'], support:['help','packageCard'],
   recovery:['help','stockBlock'], stock:['help','stockBlock'], guide:['help','guideBlock'], updates:['help','updatesCard']};
-const groupHidden = (id, p) => Boolean(p?.desktop && UI.groups[id].vr);
+const groupHidden = (id, p) => Boolean(p && (p.desktop ? UI.groups[id].vr : UI.groups[id].screen));
 const tabHidden = (tab, p) => UI.tabGroups(tab).every(g => groupHidden(g, p));
 const sectionHidden = (s, p) => s.tabs.length > 0 && s.tabs.every(t => tabHidden(t, p));
 /** A feature's switch is on: its setting is neither off nor empty. */
@@ -82,10 +83,13 @@ function showBlock(id) {
   for (let box = target.closest('details'); box; box = box.parentElement.closest('details')) box.open = true;
   target.scrollIntoView({block:'start'});
 }
+/** The sections Ctrl+1 to Ctrl+0 open: Screen, which VR does not have, leaves the others their number. */
+const numberedSections = () => UI.sections.filter(s => !s.noKey);
 function buildNavigation() {
-  UI.sections.forEach((s, i) => {
+  UI.sections.forEach(s => {
+    const i = numberedSections().indexOf(s);
     if (s.apart) $('navigation').append(document.createElement('hr'));
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'nav-'+s.id; b.className = 'nav'; const key = i < 9 ? i + 1 : i === 9 ? 0 : null;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'nav-'+s.id; b.className = 'nav'; const key = i < 0 ? null : i < 9 ? i + 1 : i === 9 ? 0 : null;
     b.innerHTML = `${icon(s.id)}<span>${s.name}</span><span class="n" id="navState-${s.id}" hidden></span>`;
     b.title = key === null ? s.name : `${s.name} (Ctrl ${key})`; if (key !== null) b.setAttribute('aria-keyshortcuts','Control+'+key);
     b.addEventListener('click',() => { if (page === 'live' && s.id === 'live') return; navigate(s.id); }); $('navigation').append(b);

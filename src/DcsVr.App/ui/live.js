@@ -167,7 +167,7 @@ const CHECK_INFO = {
   'engine-hotkey':['Engine Optimizations key',{reveal:'engineToggleKey',label:'Change'}], 'engine-hotkey-dcs':['Engine Optimizations key',{reveal:'engineToggleKey',label:'Change'}],
   'engine-timer':['Streaming timer refresh',{reveal:'engineTimerRefreshUs',label:'Open'}], 'engine-compile-threads':['Shader compile threads',{reveal:'engineShaderCompileWorkers',label:'Open'}], 'engine-dev':['Developer mode',{reveal:'engineDevMode',label:'Open'}], 'engine-dev-missing':['Developer mode',{reveal:'engineDevMode',label:'Open'}],
   'nvidia-mfaa':['NVIDIA MFAA',null], 'eye-distance':['Eye distance',{reveal:'eyeDistanceMm',label:'Open'}],
-  'smooth-cursor-images':['Smooth mouse cursor',{reveal:'smoothCursor',label:'Open'}], 'fps-cap':['Frame limit',{reveal:'fpsLimit',label:'Open'}], 'dcs-vsync':['Turn off VSync',{reveal:'disableDcsVSync',label:'Open'}],
+  'smooth-cursor-images':['Smooth mouse cursor',{reveal:'smoothCursor',label:'Open'}], 'fps-cap':['Frame limit',{reveal:'fpsLimit',label:'Open'}], 'screen-fps-cap':['Monitor frame limit',{reveal:'screenFpsLimit',label:'Open'}], 'screen-fps-mode':['Monitor frame limit',{reveal:'screenFpsLimit',label:'Open'}], 'dcs-vsync':['Turn off VSync',{reveal:'disableDcsVSync',label:'Open'}],
   'hotkey-conflict':['In-flight keys',{reveal:'diagnosticOverlayKey',label:'Change'}],
   // 3D headphone audio (ProfileValidation and Readiness: the module's ranges, its key, DCS's sound output, the log).
   'audio-hrtf':['Ear profile',{reveal:'binauralHrtf',label:'Choose'}], 'audio-hrtf-missing':['Ear profile',{reveal:'binauralHrtf',label:'Choose'}],

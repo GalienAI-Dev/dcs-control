@@ -32,6 +32,8 @@ public enum PeripheryDlssPreset { Off, E, F, K, M }
 /// <summary>When DLSS improvements' edge repair runs (<see cref="VrProfile.DlssEdgeRepairLight"/>).</summary>
 public enum DlssRepairLight { LowLight, Always }
 public enum FpsLimitMode { Preserve, RuntimeHeadroom, MatchRefresh, Custom }
+/// <summary>DCS's frame limit on a monitor (<see cref="ScreenPacing"/>).</summary>
+public enum ScreenFpsLimitMode { Preserve, MatchMonitor, BelowMonitor, Custom }
 public enum IssueSeverity { Info, Warning, Error }
 /// <summary>Depth boost's curve from the distance looked at to the eye-distance scale (docs/FIXATION_DEPTH.md, "Modes").
 /// Realistic: normal depth up to <see cref="VrProfile.DepthBoostFarStartM"/> (150 m), where a headset's stereo is
@@ -690,6 +692,11 @@ public sealed record VrProfile
     internal bool RefreshUnknown { get; init; }
     public double RenderedFpsCap { get; init; } = 45;
     public bool DisableDcsVSync { get; init; }
+    /// <summary>The frame limit and VSync of a flight on a monitor (<see cref="Desktop"/> only, <see cref="ScreenPacing"/>):
+    /// apart from the headset's above, so neither route changes the other's.</summary>
+    [WrittenWhenChanged] public ScreenFpsLimitMode ScreenFpsLimit { get; init; }
+    [WrittenWhenChanged] public double ScreenFpsCap { get; init; } = 60;
+    [WrittenWhenChanged] public bool ScreenDisableVSync { get; init; }
     /// <summary>Keep the DCS launcher window when launching from the app. Off: the profile sets
     /// miscellaneous.launcher = false (restored with the profile) and DCS goes straight into the game.</summary>
     public bool KeepDcsLauncher { get; init; }

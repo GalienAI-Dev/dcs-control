@@ -12,12 +12,14 @@
  * `compare` puts Compare beside its text: two pictures of the same moment in a dialog, compare/<pictures>-off.webp and
  *   -on.webp, with one line about them. Real captures only, both treated the same.
  * `introduction` (at the end) is the new feature the first start after an update presents.
+ * A group with `vr` is there for a headset only, one with `screen` with Optimizations only.
  * A group lists its settings in page order: main on the page, adv behind Advanced, dev there with Developer options. */
 window.UI = (() => {
   const DLSS_PRESETS = [[0,'Same as DCS','','Default'],[11,'K','More detail, more GPU time.'],[12,'L','More detail, more GPU time.'],[13,'M','More detail, more GPU time.'],[5,'E','Lighter on the GPU.']];
 
   const sections = [
     {id:'home', name:'Home', tabs:[]},
+    {id:'screen', name:'Screen', tabs:['screen'], noKey:true},
     {id:'performance', name:'Performance', tabs:['engine','boost','helpers']},
     {id:'picture', name:'Picture', tabs:['quad','framegen','edges','dlss','dlss5','fsr']},
     {id:'vision', name:'Color and vision', tabs:['color','lights','night','gvision','dof']},
@@ -33,6 +35,8 @@ window.UI = (() => {
   ];
 
   const groups = {
+    screen: {name:'Screen', line:'For DCS on a monitor. Applied at launch. Back to stock DCS restores the original values.', screen:true,
+      main:['screenFpsLimit','screenFpsCap','screenDisableVSync'], adv:[], dev:[]},
     engine: {name:'Engine Optimizations', line:'Less processor work in DCS.', get:'About 20% more FPS in a light scene and 35–45% in a heavy one, when the processor is the limit.', cost:'Nothing visible.', picture:'Same', key:'engineToggleKey', feature:'engineOptimizations',
       main:['engineOptimizations'],
       adv:['engineRecordersEmulatedLists','engineGBufferRecorder','engineModelAllocator','engineShaderTimeCache','engineTaskQueueClock','boostPrefetch','engineShadowRecorder','engineShadowInstancing','engineCostWeights','enginePartitionBoost','engineTextureDedupe','engineEffectBufferSkip','enginePlainCounter','engineFrameHeap','engineStateFilter','engineEmptyItemSkip',
@@ -243,6 +247,11 @@ window.UI = (() => {
     headsetRefreshHz: {name:'Refresh rate', was:'Headset refresh rate', words:'hz 72 90 120'},
     disableDcsVSync: {name:'Turn off VSync', was:'Disable desktop VSync', lead:'The monitor no longer limits DCS.', more:'Headset sync does not change.', needs:[]},
 
+    /* ---- Screen ---- */
+    screenFpsLimit: {name:'Monitor frame limit', lead:'Steadier frames, and less heat and noise.', more:'Follows the main monitor in Windows. With a limit in the graphics driver too, the lower one counts.', choices:[['Preserve','Keep','The limit set in DCS.','Default'],['MatchMonitor','Match monitor','The refresh rate of the monitor. For a monitor without G-SYNC or FreeSync.'],['BelowMonitor','Just below','3 FPS under the refresh rate. For G-SYNC and FreeSync.'],['Custom','Custom','The value below.']], words:'fps cap limit hz refresh gsync freesync vrr 2d flat screen'},
+    screenFpsCap: {name:'Custom monitor limit', words:'fps cap'},
+    screenDisableVSync: {name:'Turn off VSync on the monitor', lead:'Less delay, but the picture can tear.', needs:[], words:'tearing latency sync'},
+
     /* ---- DLSS ---- */
     dlssImprovements: {name:'DLSS improvements', lead:'Fewer trails behind canopy frames, aircraft and lights.', needs:[], words:'ghosting trails smear blurry canopy'},
     focusDlssPreset: {name:'Focus DLSS preset', choices:DLSS_PRESETS, words:'k l m e upscaling'},
@@ -435,7 +444,7 @@ window.UI = (() => {
   const groupOf = {};
   for (const [id, g] of Object.entries(groups)) { g.id = id; for (const level of ['main','adv','dev']) g[level].forEach((path, i) => groupOf[path] = {group:id, level, order:i}); }
   /* The section of the user manual about each page, for its ? (the pages of the sections: manual/pages.json). */
-  const manual = {home:'3.1', engine:'4.2', boost:'4.5', helpers:'4.7', quad:'5.1', framegen:'5.4', edges:'5.4', dlss:'5.6', dlss5:'5.8', fsr:'5.7', color:'6.1', lights:'6.1', night:'6.2', gvision:'6.3', dof:'6.4',
+  const manual = {home:'3.1', screen:'5.4', engine:'4.2', boost:'4.5', helpers:'4.7', quad:'5.1', framegen:'5.4', edges:'5.4', dlss:'5.6', dlss5:'5.8', fsr:'5.7', color:'6.1', lights:'6.1', night:'6.2', gvision:'6.3', dof:'6.4',
     far:'6.5', depthboost:'6.5', eyedist:'6.6', pupil:'6.6', audio:'7.1', keys:'8.4', panel:'8.3', live:'8.2', flight:'8.5', presets:'3.3', dcs:'2.7', addons:'2.7', help:'9.2'};
 
   /* The one new feature worth a look of its own: shown once, at the first start after an update, with `bug` (what DCS did wrong, or left out) and the Compare pictures
