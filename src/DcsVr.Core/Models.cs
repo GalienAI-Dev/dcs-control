@@ -32,6 +32,8 @@ public enum PeripheryDlssPreset { Off, E, F, K, M }
 /// <summary>When DLSS improvements' edge repair runs (<see cref="VrProfile.DlssEdgeRepairLight"/>).</summary>
 public enum DlssRepairLight { LowLight, Always }
 public enum FpsLimitMode { Preserve, RuntimeHeadroom, MatchRefresh, Custom }
+/// <summary>DCS's frame limit on a monitor (<see cref="ScreenPacing"/>).</summary>
+public enum ScreenFpsLimitMode { Preserve, MatchMonitor, BelowMonitor, Custom }
 public enum IssueSeverity { Info, Warning, Error }
 /// <summary>Depth boost's curve from the distance looked at to the eye-distance scale (docs/FIXATION_DEPTH.md, "Modes").
 /// Realistic: normal depth up to <see cref="VrProfile.DepthBoostFarStartM"/> (150 m), where a headset's stereo is
@@ -60,7 +62,7 @@ public enum GVisionMode { Auto, Complement, Full }
 /// skip a range already prefetched within the window ([Prefetch] in DcsQvCull.ini, an engine optimization).</summary>
 public enum PrefetchFix { Off, Observe, Skip }
 
-public sealed record VrProfile
+public sealed partial record VrProfile
 {
     public int SchemaVersion { get; init; } = 1;
     /// <summary>Developer options (0.7): shows the settings that are for working on DCS Control, not for flying:
@@ -94,7 +96,8 @@ public sealed record VrProfile
         : (this with { DeveloperOptions = false, EngineDevPayloadPath = null, EngineDevIniPath = null }).ForPilots();
     /// <summary>A profile file opened with Import in the interface, without the paths DCS loads code from that the file
     /// brought: the OpenXR runtime file (<see cref="RuntimeManifestPath"/>), the DLSS 5 runtime file
-    /// (<see cref="NeuralRuntimePath"/>), the alternative Quad Views provider (<see cref="QuadViewsLayerDirectory"/>) and
+    /// (<see cref="NeuralRuntimePath"/>), the alternative Quad Views provider (<see cref="QuadViewsLayerDirectory"/>), the
+    /// monitor's frame generation engine (<see cref="ScreenEngineDirectory"/>) and
     /// the engine's developer payload (<see cref="EngineDevPayloadPath"/>, which <see cref="ForImport"/> keeps for a
     /// developer). A shared file could otherwise point DCS at a library on a network share or at a file that came with
     /// it. A path stays only when the pilot's <paramref name="current"/> profile already has the same one; the others are
@@ -113,9 +116,10 @@ public sealed record VrProfile
         var runtime = Own(NeuralRuntimePath, current?.NeuralRuntimePath, "DLSS 5 runtime file");
         var layer = Own(QuadViewsLayerDirectory, current?.QuadViewsLayerDirectory, "alternative Quad Views provider");
         var payload = Own(EngineDevPayloadPath, current?.EngineDevPayloadPath, "engine developer payload");
+        var screen = Own(ScreenEngineDirectory, current?.ScreenEngineDirectory, "screen frame generation engine");
         return this with
         {
-            RuntimeManifestPath = manifest, NeuralRuntimePath = runtime, QuadViewsLayerDirectory = layer, EngineDevPayloadPath = payload,
+            RuntimeManifestPath = manifest, NeuralRuntimePath = runtime, QuadViewsLayerDirectory = layer, EngineDevPayloadPath = payload, ScreenEngineDirectory = screen,
             // Developer mode needs its payload: without the file's one it is off until the developer selects theirs.
             EngineDevMode = EngineDevMode && (payload is not null || EngineDevPayloadPath is null),
         };
@@ -125,8 +129,8 @@ public sealed record VrProfile
     public RuntimeKind Runtime { get; init; } = RuntimeKind.Pimax;
     /// <summary>Optimizations only, for another headset or a monitor: DCS runs exactly as the user set it up (VR or not,
     /// with the OpenXR runtime and layers of the PC), and the app adds only the features that are not VR (Engine
-    /// Optimizations with the prefetch fix, CPU Boost, Free VRAM before flight): no runtime, layer or VR option of its
-    /// own. The VR settings stay in the profile for the next Pimax or Sboys flight; <see cref="ForLaunch"/> is what
+    /// Optimizations with the prefetch fix, CPU Boost, Free VRAM before flight) and, only when asked for with
+    /// <see cref="NeuralOnMonitor"/>, DLSS 5: no runtime, layer or VR option of its own. The VR settings stay in the profile for the next Pimax or Sboys flight; <see cref="ForLaunch"/> is what
     /// runs.</summary>
     public bool Desktop { get; init; }
     public QuadProvider QuadViews { get; init; } = QuadProvider.PimaxNative;
@@ -338,6 +342,16 @@ public sealed record VrProfile
     [WrittenWhenChanged] public int FoveatedDlssPeripheryPreset { get; init; } = 5;
     public static IReadOnlyList<int> FoveatedDlssPeripheryPresets { get; } = [5, 11, 12, 13];
     public bool NeuralRendering { get; init; }
+    /// <summary>DLSS 5 with <see cref="Desktop"/>, on DCS's whole picture. A choice of its own, off by default:
+    /// <see cref="NeuralRendering"/> is kept there for the next VR flight, so a profile saved before this existed never
+    /// starts DLSS 5 on the monitor by itself. Written only when on (older versions reject unknown keys).</summary>
+    [WrittenWhenChanged] public bool NeuralOnMonitor { get; init; }
+    /// <summary>The share of the picture's width and height DLSS 5 covers with <see cref="NeuralOnMonitor"/>, from the
+    /// centre (<see cref="NeuralAreas"/>): the rest keeps the standard DLSS picture.</summary>
+    [WrittenWhenChanged] public int NeuralMonitorArea { get; init; } = 100;
+    /// <summary>DLSS 5 is on for what this profile launches: <see cref="NeuralRendering"/>, or with
+    /// <see cref="Desktop"/> <see cref="NeuralOnMonitor"/>.</summary>
+    [JsonIgnore] public bool NeuralRuns => Desktop ? NeuralOnMonitor : NeuralRendering;
     public bool QuadFocusAdapter { get; init; }
     // Used when the focus area source is this profile (or Pimax Play's settings cannot be read). The defaults are
     // Pimax Play's Fine values on a Crystal Super (0.66 / 0.20 per side shares left out, gaze scale 0.25, periphery
@@ -683,6 +697,11 @@ public sealed record VrProfile
     internal bool RefreshUnknown { get; init; }
     public double RenderedFpsCap { get; init; } = 45;
     public bool DisableDcsVSync { get; init; }
+    /// <summary>The frame limit and VSync of a flight on a monitor (<see cref="Desktop"/> only, <see cref="ScreenPacing"/>):
+    /// apart from the headset's above, so neither route changes the other's.</summary>
+    [WrittenWhenChanged] public ScreenFpsLimitMode ScreenFpsLimit { get; init; }
+    [WrittenWhenChanged] public double ScreenFpsCap { get; init; } = 60;
+    [WrittenWhenChanged] public bool ScreenDisableVSync { get; init; }
     /// <summary>Keep the DCS launcher window when launching from the app. Off: the profile sets
     /// miscellaneous.launcher = false (restored with the profile) and DCS goes straight into the game.</summary>
     public bool KeepDcsLauncher { get; init; }
@@ -1206,10 +1225,10 @@ public sealed record VrProfile
     [JsonIgnore] public bool UsesAudioToggleKey => UsesBinauralAudio && NeuralHotkeys.TryParse(AudioToggleKey ?? NeuralHotkeys.AudioDefault, out var key) && !key.IsOff;
 
     /// <summary>The color mode hotkey is set (it can switch to any mode in flight).</summary>
-    public bool UsesColorModeKey => !Desktop && NeuralHotkeys.TryParse(ColorModeKey ?? NeuralHotkeys.ColorModeDefault, out var key) && !key.IsOff;
-    /// <summary>The module's color modes run, or can be switched on in flight: VR flights only (the module replaces the
-    /// tone map of the headset's views).</summary>
-    public bool UsesColorMode => !Desktop && (ColorMode != ColorMode.Off || UsesColorModeKey);
+    public bool UsesColorModeKey => NeuralHotkeys.TryParse(ColorModeKey ?? NeuralHotkeys.ColorModeDefault, out var key) && !key.IsOff;
+    /// <summary>The module's color modes run, or can be switched on in flight, in VR or on a monitor (the module
+    /// replaces the tone map of the headset's views, or of the main view on a screen: <see cref="UsesMonitorColor"/>).</summary>
+    public bool UsesColorMode => ColorMode != ColorMode.Off || UsesColorModeKey;
     /// <summary>A VR flight with an eye-tracked Quad Views focus: the pupil shift layer has a gaze to work with.</summary>
     public bool UsesEyeTrackedVr => !Desktop && QuadViews != QuadProvider.None && Gaze == GazeMode.EyeTracked;
     /// <summary>The pupil shift layer reads the gaze itself, with no eye-tracked Quad Views focus to take it from: without
@@ -1224,7 +1243,13 @@ public sealed record VrProfile
     /// <summary>Gaze DoF runs: it needs the gaze, which the pupil shift layer publishes for the module (with Depth boost,
     /// or its [PupilShift] PublishGaze for Visual realism alone).</summary>
     public bool UsesGazeDof => GazeDof && UsesLayerGaze;
-    public bool UsesGVision => GVision && !Desktop;
+    /// <summary>G vision runs, in VR or on a monitor (its G comes from DCS's export, not from the headset).</summary>
+    public bool UsesGVision => GVision;
+    /// <summary>Panel color correction is for the headset's panel: a monitor keeps its own colors.</summary>
+    [JsonIgnore] public bool UsesPanelGamut => PanelGamut != 0 && !Desktop;
+    /// <summary>[Color] Monitor=1: the module finds DCS's main view on a screen, where no headset pass names it. With
+    /// <see cref="Desktop"/> only; a VR flight's file stays as it was.</summary>
+    [JsonIgnore] public bool UsesMonitorColor => Desktop && (UsesColorMode || UsesGVision);
     /// <summary>The pupil shift layer publishes the gaze for the engine module ([PupilShift] PublishGaze=1): for Gaze DoF,
     /// and for G vision's tunnel following the eyes.</summary>
     public bool UsesGazePublish => UsesGazeDof || (UsesGVision && GVisionUseGaze && UsesLayerGaze);
@@ -1247,8 +1272,11 @@ public sealed record VrProfile
     /// <summary>Foveated Super Resolution actually runs: only in stereo, without Quad Views.</summary>
     public bool UsesFoveatedDlss => FoveatedDlss && QuadViews == QuadProvider.None;
     /// <summary>Cheeky is installed, always in DCS Control's own build (components/cheeky-focus). Up to 0.8.1 Foveated Super
-    /// Resolution alone had the release's host and runtime.</summary>
-    public bool UsesCheeky => UsesFoveatedDlss || NeuralRendering;
+    /// Resolution alone had the release's host and runtime. Never with the monitor's frame generation, whose engine runs
+    /// DLSS 5 itself (<see cref="UsesScreenEngine"/>).</summary>
+    public bool UsesCheeky => WantsCheeky && !UsesScreenEngine;
+    /// <summary>A feature Cheeky runs is chosen, whatever runs it on this flight.</summary>
+    internal bool WantsCheeky => UsesFoveatedDlss || NeuralRendering;
     public bool UsesQuadFocus => UsesCheeky && QuadViews == QuadProvider.QuadViewsFoveated && QuadFocusAdapter;
     /// <summary>Central DLSS 5 area actually written to Cheeky: only with the focus adapter and DLSS 5 on.</summary>
     public bool UsesCentralNeuralArea => UsesQuadFocus && NeuralRendering && NeuralFocusArea < 100;
@@ -1257,14 +1285,15 @@ public sealed record VrProfile
     /// blending, in focus radii), at most Cheeky's 0.45 (wide enough for Quad Views' own band).</summary>
     public double NeuralEdgeFeather => Math.Min(0.45, 2 * QuadEdgeBlend);
     /// <summary>What a launch runs: with <see cref="Desktop"/> (Optimizations only) the VR features are off, whatever the
-    /// profile keeps for the next VR flight; otherwise the profile itself.</summary>
+    /// profile keeps for the next VR flight, and DLSS 5 follows <see cref="NeuralOnMonitor"/>; otherwise the profile
+    /// itself.</summary>
     /// <remarks>Engine Optimizations on with no part on (<see cref="EnginePartsOn"/>, GitHub #34): launched as with them off,
     /// so no hook, loader, payload or ini is installed for nothing (or the module runs Perception-only for another feature).
     /// Turning a part on changes the plan, so the next Apply or Launch installs the module again.</remarks>
     public VrProfile ForLaunch()
     {
         var launch = Desktop
-            ? this with { QuadViews = QuadProvider.None, NeuralRendering = false, FoveatedDlss = false, FrameGen = FrameGeneration.Off, QuadFocusAdapter = false, PauseTobiiDesktop = false }
+            ? this with { QuadViews = QuadProvider.None, NeuralRendering = NeuralOnMonitor, FoveatedDlss = false, FrameGen = FrameGeneration.Off, QuadFocusAdapter = false, PauseTobiiDesktop = false }
             : this;
         return launch.EngineOptimizations && !launch.EnginePartsOn ? launch with { EngineOptimizations = false } : launch;
     }

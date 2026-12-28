@@ -69,7 +69,7 @@ public static partial class ConfigurationWriters
     private static double CheekyRange(double value) => Math.Clamp(value, 0.2, 1);
     // Central DLSS 5 area of each focus view (fraction per axis). Cheeky centres it in the focus view, which Quad Views
     // already centres on the gaze, keeps the game's own DX11 DLSS and feathers the NR edge over NrTransitionWidth.
-    private static double NeuralArea(VrProfile p) => p.UsesCentralNeuralArea ? p.NeuralFocusArea / 100.0 : 1;
+    private static double NeuralArea(VrProfile p) => p.UsesCentralNeuralArea ? p.NeuralFocusArea / 100.0 : WholePicture(p) ? p.NeuralMonitorArea / 100.0 : 1;
     /// <summary>Foveated Super Resolution's periphery preset (PeripheralDlaaPreset), written only while it runs, like
     /// PeripheralDlaa itself (without it the focus covers the whole view and the periphery's picture is never seen): otherwise
     /// the file is as before and Cheeky's own default (E) applies. Stereo only: the periphery scale and the focus preset
@@ -77,6 +77,10 @@ public static partial class ConfigurationWriters
     private static string PeripheralPresetLine(VrProfile p) => p.UsesFoveatedDlss ? $"\nPeripheralDlaaPreset={Int(p.FoveatedDlssPeripheryPreset)}" : "";
     /// <summary>The model inside the DLSS 5 file (<see cref="VrProfile.NeuralModel"/>), written only for Original.</summary>
     private static string NeuralModelLine(VrProfile p) => p.NeuralModel == NeuralModel.Original ? "\nNrPreset=1" : "";
+
+    /// <summary>DLSS 5 on the picture of a monitor, or on its fixed centre (<see cref="VrProfile.NeuralMonitorArea"/>): there is
+    /// one view, no eye to align and no gaze to follow.</summary>
+    private static bool WholePicture(VrProfile p) => p.Desktop;
 
     public static string Cheeky(VrProfile p) => $"""
         [CheekyFoveatedDLSS]
@@ -89,17 +93,17 @@ public static partial class ConfigurationWriters
         PeripheralDlaaScale={Number(CheekyRange(p.UsesFoveatedDlss ? p.FoveatedDlssPeripheralScale : p.PeripheralScale))}{PeripheralPresetLine(p)}
         Width={Number(p.UsesQuadFocus ? 1 : CheekyRange(p.FoveaWidth))}
         Height={Number(p.UsesQuadFocus ? 1 : CheekyRange(p.FoveaHeight))}
-        CenterMode={(p.Gaze == GazeMode.EyeTracked && !p.UsesQuadFocus ? 1 : 0)}
-        AutoStereoAlignment={(p.UsesQuadFocus ? 0 : 1)}
+        CenterMode={(p.Gaze == GazeMode.EyeTracked && !p.UsesQuadFocus && !WholePicture(p) ? 1 : 0)}
+        AutoStereoAlignment={(p.UsesQuadFocus || WholePicture(p) ? 0 : 1)}
         EyeCalibrationContinuous=0
         GazeSmoothingMs=20
         GazeHoldMs=400
         TransitionWidth=0.04
         NrEnabled={(p.NeuralRendering ? 1 : 0)}
-        NrFoveated={(p.UsesQuadFocus ? (p.UsesCentralNeuralArea || p.UsesNeuralEdgeFade ? 1 : 0) : 1)}
-        NrUseSrFoveation={(p.UsesQuadFocus ? 0 : 1)}
-        NrWidth={Number(p.UsesQuadFocus ? NeuralArea(p) : CheekyRange(p.FoveaWidth))}
-        NrHeight={Number(p.UsesQuadFocus ? NeuralArea(p) : CheekyRange(p.FoveaHeight))}
+        NrFoveated={(p.UsesQuadFocus ? (p.UsesCentralNeuralArea || p.UsesNeuralEdgeFade ? 1 : 0) : WholePicture(p) && p.NeuralMonitorArea >= 100 ? 0 : 1)}
+        NrUseSrFoveation={(p.UsesQuadFocus || WholePicture(p) ? 0 : 1)}
+        NrWidth={Number(p.UsesQuadFocus || WholePicture(p) ? NeuralArea(p) : CheekyRange(p.FoveaWidth))}
+        NrHeight={Number(p.UsesQuadFocus || WholePicture(p) ? NeuralArea(p) : CheekyRange(p.FoveaHeight))}
         NrRoundness={((p.UsesNeuralEdgeFade || p.UsesCentralNeuralArea) && p.QuadRoundFocus ? 1 : 0)}
         CenterPreset={Int(p.UsesQuadFocus ? p.FocusDlssPreset : p.UsesFoveatedDlss ? p.FoveatedDlssCenterPreset : 0)}
         NrTransitionWidth={Number(p.UsesNeuralEdgeFade ? p.NeuralEdgeFeather : VrProfile.NeuralAreaFeather)}
@@ -310,7 +314,7 @@ public static partial class ConfigurationWriters
     /// file stays as it was before Visual realism existed.</summary>
     private static string ColorModeLine(VrProfile p) => p.UsesColorMode ? $"""
 
-        Mode={Int((int)p.ColorMode)}{(p.PanelGamut != 0 ? "\nPanelGamut=" + Int(p.PanelGamut) : "")}
+        Mode={Int((int)p.ColorMode)}{(p.UsesPanelGamut ? "\nPanelGamut=" + Int(p.PanelGamut) : "")}
         """ : "";
 
     /// <summary>Visual realism's sections after [Color]: each color mode's values while a color mode can run, [VrFx] while
@@ -536,7 +540,7 @@ public static partial class ConfigurationWriters
         Mode={(p.UsesPrefetchFix ? p.BoostPrefetch.ToString().ToLowerInvariant() : "off")}
 
         [Color]{ColorModeLine(p)}
-        ModeKey={(p.UsesColorModeKey ? NeuralHotkeys.Environment(p.ColorModeKey, NeuralHotkeys.ColorModeDefault) : "0:0")}{(p.UsesVisualRealism || p.UsesSymbologyLayer ? "\nCheckBoundCache=1" : "")}
+        ModeKey={(p.UsesColorModeKey ? NeuralHotkeys.Environment(p.ColorModeKey, NeuralHotkeys.ColorModeDefault) : "0:0")}{(p.UsesVisualRealism || p.UsesSymbologyLayer ? "\nCheckBoundCache=1" : "")}{(p.UsesMonitorColor ? "\n; DCS on a screen: the widest picture of a frame is the main view.\nMonitor=1" : "")}
         ; Even lights: stars, city lights and the sun's glare look the same in the Quad Views focus area and around it.
         StarSize={(p.UsesEvenLights && p.EvenLightsStars ? 1 : 0)}{VisualSections(p)}
 

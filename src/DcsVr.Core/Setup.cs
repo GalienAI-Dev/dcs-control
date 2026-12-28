@@ -25,6 +25,7 @@ public static class Readiness
         foreach (var issue in ProfileValidation.Validate(profile, inventory))
             Add(issue.Code, issue.Severity switch { IssueSeverity.Error => CheckState.Error, IssueSeverity.Info => CheckState.Manual, _ => CheckState.Warning }, "Settings", issue.Message);
         if (Enum.IsDefined(profile.FpsLimit) && !profile.Desktop) checks.AddRange(FramePacing.Checks(profile, service.PacingInventory(profile, inventory)));
+        checks.AddRange(ScreenPacing.Checks(profile, inventory));
         Add("game", File.Exists(inventory.DcsExecutable) && File.Exists(inventory.OptionsPath) ? CheckState.Pass : CheckState.Error,
             "DCS and Saved Games", "Select DCS.exe and the options.lua for the Saved Games profile you will use.", "paths");
         Add("closed", inventory.DcsRunning ? CheckState.Error : CheckState.Pass, "DCS is closed", "Close DCS before applying or restoring files.");
@@ -65,7 +66,9 @@ public static class Readiness
             Add("dcs-launcher", CheckState.Warning, "DCS launcher", LaunchSafety.LauncherUnknownMessage);
         // DLSS 5 changes the image it runs on: with HUD_MFD_after_DLSS DCS draws the HUD and MFDs afterwards, sharp and
         // without ghosting. DCS Control does not edit autoexec.cfg.
-        if (profile.NeuralRendering && inventory.OptionsPath is not null)
+        if (profile.UsesScreenEngine && inventory.OptionsPath is { } screenOptions)
+            checks.Add(ScreenEngine.HudCheck(profile, inventory.AutoexecHudAfterDlss == true, screenOptions));
+        else if (profile.NeuralRendering && inventory.OptionsPath is not null)
             Add("hud-after-dlss", inventory.AutoexecHudAfterDlss == true ? CheckState.Pass : CheckState.Warning, "HUD after DLSS",
                 inventory.AutoexecHudAfterDlss == true ? "autoexec.cfg draws the HUD and MFDs after DLSS, so DLSS 5 leaves them sharp."
                     // The Config folder of the selected options.lua: Saved Games\DCS.openbeta for an open beta, not always DCS.
@@ -165,7 +168,7 @@ public static class Readiness
             }
         }
         if (profile.Desktop)
-            Add("desktop", CheckState.Manual, "Optimizations only", "DCS runs as you set it up, on the monitor or with another headset, with your own VR settings and headset software. DCS Control adds only Engine Optimizations, CPU Boost and the flight helpers you turned on.");
+            Add("desktop", CheckState.Manual, "Optimizations only", "DCS runs as you set it up, on the monitor or with another headset, with your own VR settings and headset software. DCS Control adds only Engine Optimizations, CPU Boost, the flight helpers" + (profile.UsesScreenEngine ? profile.NeuralRendering ? ", frame generation and DLSS 5" : " and frame generation" : profile.NeuralRendering ? " and DLSS 5" : "") + " you turned on.");
         else if (profile.OnMetaLink)
             Add("headset", CheckState.Manual, "Headset and tracking", "Start Link in the headset (cable or Air Link), and set its refresh rate and resolution in Meta Horizon Link. Turn off Asynchronous Spacewarp in Meta's Oculus Debug Tool: it halves the frame rate.", HeadsetRoute.HeadsetGuide(profile));
         else if (profile.OnPicoConnect)
@@ -231,11 +234,12 @@ public static class Readiness
         if (dxgi is not null)
         {
             var name = same && addon!.IsReShade ? GraphicsAddons.ReShade : dxgi.Name;
-            var detail = profile.KeepOtherDxgi
+            // Two OptiScalers in one DCS both take over its DLSS, so the other one is set aside whatever the pilot chose.
+            var detail = profile.UsesScreenEngine ? ScreenEngine.DxgiNote(profile, dxgi, name) : profile.KeepOtherDxgi
                 ? $"DCS's bin folder has a dxgi.dll from {name} ({dxgi.Path}). DLSS 5 needs that file name, so Launch DCS backs it up and loads it together with DLSS 5: {name} keeps working. If DCS misbehaves with both, turn off Keep existing dxgi.dll under DLSS 5."
                 : $"DCS's bin folder has a dxgi.dll from {name} ({dxgi.Path}). DLSS 5 needs that file name, so Launch DCS backs it up and sets it aside while this profile is applied: {name} is off in DCS until Back to stock DCS puts it back.";
             // Kept working, its effects may still cover only part of the image: the add-on's note, said once here.
-            if (same && profile.KeepOtherDxgi) detail += " " + GraphicsAddons.EffectsNote;
+            if (same && profile.KeepOtherDxgi && !(profile.UsesScreenEngine && ScreenEngine.IsOptiScaler(dxgi.Product))) detail += " " + GraphicsAddons.EffectsNote;
             yield return new("foreign-dxgi", CheckState.Warning, same && addon!.IsReShade ? "ReShade's dxgi.dll" : "Another program's dxgi.dll", detail);
         }
         if (addon is not null && !same)

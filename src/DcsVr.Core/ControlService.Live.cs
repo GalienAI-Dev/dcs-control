@@ -49,7 +49,10 @@ public sealed partial class ControlService
             && !LiveSettings.FgMultiplierHeld()
             && (!nativeChanges || LiveSettings.FgNativeInstalled(journal))
             && (!modeChanges || InstalledComparison.FrameCapHolds(launchDraft, journal, inventory));
-        var ignoreCap = fgMode && modeChanges;
+        // On a monitor DCS's full screen can run at another refresh rate than the desktop did at launch: with the same choice
+        // on the Screen page the limit it started with stays, and holds no other setting back.
+        var sameScreenCap = ScreenPacing.FollowsMonitor(draft) && draft.ScreenFpsLimit == applied.Profile.ScreenFpsLimit && draft.ScreenFramesPerRendered == applied.Profile.ScreenFramesPerRendered;
+        var ignoreCap = fgMode && modeChanges || sameScreenCap;
         var audioOnLive = !applied.Profile.ForLaunch().UsesCpuOptSoundCull && (launchDraft.Desktop || !launchDraft.BinauralLateHeadTracking)
             && inventory.DcsSettings.TryGetValue("sound.main_layout", out var audioLayout) && Binaural.LayoutValue(audioLayout).Equals(Binaural.StereoLayout, StringComparison.OrdinalIgnoreCase);
         // DCS may run: the plan is built as for Launch, without the "close DCS" check (nothing outside the live files is written).

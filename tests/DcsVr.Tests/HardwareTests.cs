@@ -94,6 +94,7 @@ static class HardwareTests
             Require(VramAdvice.Check(new VrProfile(), Card(8 * GiB)) is null, "frame generation and DLSS 5 off: no check");
             Require(VramAdvice.Check(fg, new("NVIDIA GeForce RTX 4070 Ti", "NVIDIA", "32.0")) is null && VramAdvice.Check(fg, null) is null, "memory unknown: no check");
             Require(VramAdvice.Check(fg with { Desktop = true }, Card(8 * GiB)) is null, "Optimizations only runs neither");
+            Require(VramAdvice.Check(fg with { Desktop = true, NeuralOnMonitor = true }, Card(8 * GiB)) is { } monitor && monitor.Detail.Contains("DLSS 5 was tuned"), "but DLSS 5 by its own switch");
             Require(VramAdvice.Gb(12 * GiB) == 12 && VramAdvice.IsLow(16 * GiB) && !VramAdvice.IsLow(20 * GiB) && !VramAdvice.IsLow(null) && !VramAdvice.IsLow(0));
             // In the Checks themselves, through the adapter DCS uses.
             var service = new ControlService(root, Path.Combine(root, "vram-check/state"));

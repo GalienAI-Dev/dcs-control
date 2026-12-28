@@ -1601,6 +1601,56 @@ inline void GpuTests() {
     cpass::g_rt.knownN = cpass::g_rt.knownNext = 0;
     for (int v = 0; v < 4; ++v) cpass::NoteLdr(v, kW, kH);
   }
+  // [Color] Monitor=1: DCS on a screen. No CopyToHMDPass teaches a size: the widest tone map of a frame is the main view
+  // from the next frame on, and a narrower one (a cockpit display) stays DCS's own, without a miss or a frame of its own.
+  {
+    Check(fixdepth::MonitorFrame(true, true, 0, 0) && !fixdepth::MonitorFrame(false, true, 0, 0) && !fixdepth::MonitorFrame(true, false, 0, 0) &&
+              !fixdepth::MonitorFrame(true, true, 0, 4) && !fixdepth::MonitorFrame(true, true, 1, 0) && !fixdepth::MonitorFrame(true, true, 0, 2),
+          "colour pass on a screen: only with its key, and never in a frame with HMD views");
+    cpass::Rt& t = cpass::g_rt;
+    cpass::g_mode = 2;
+    t.knownN = t.knownNext = 0;  // as on a screen: nothing learnt
+    const auto draw = [&] {
+      cpass::TonePassBegin(0);
+      cpass::TonePassArmed(true);
+      const int a = DrawView(r, 0);
+      cpass::TonePassEnd();
+      return a;
+    };
+    const uint64_t m0 = cpass::g_missTotal.load();
+    t.monitor = true;
+    const int first = draw();
+    cpass::MonitorFrameEnd();
+    const bool learnt = t.monW == kW && t.monH == kH;
+    const uint32_t f0 = t.frame;
+    int ok = 0;
+    for (int k = 0; k < 3; ++k) ok += draw() == 1, cpass::MonitorFrameEnd();
+    const bool frames = t.frame - f0 == 3 && cpass::g_missTotal.load() == m0;
+    g = ReadRt(r);
+    const bool drawn = !(g[0] == 255 && g[1] == 0 && g[2] == 255);
+    // The window is wider than the rig's image, which now stands for a cockpit display.
+    t.monW = kW * 2, t.monH = kH * 2, t.monUnseen = 0;
+    const uint32_t f1 = t.frame;
+    const int display = draw();
+    cpass::MonitorFrameEnd();
+    const bool kept = display == 0 && t.frame == f1 && t.monW == kW * 2 && cpass::g_missTotal.load() == m0;
+    for (int k = 1; k < cpass::kMonitorSettle; ++k) draw(), cpass::MonitorFrameEnd();
+    const bool lower = t.monW == kW && draw() == 1;  // a lower resolution for good
+    t.monitor = false;
+    const int vr = draw();  // the same draw in a frame with HMD views: by the learnt sizes alone, as ever
+    Check(first == 0 && learnt && ok == 3 && frames && drawn, "colour pass on a screen: the main view swapped from its second frame on, one frame each, no miss");
+    Check(kept && lower, "colour pass on a screen: a narrower tone map is left alone; a lower resolution takes over after kMonitorSettle frames");
+    Check(vr == 0, "colour pass: the screen's size is not used in a frame with HMD views");
+    cpass::g_refused = true;
+    const bool refused = !cpass::Wanted();
+    cpass::g_refused = false;
+    Check(refused && cpass::Wanted(), "colour pass on a screen: refused under a D3D wrapper");
+    t.monW = t.monH = t.monMaxW = t.monMaxH = 0, t.monUnseen = 0;
+    cpass::g_mode = 0;
+    cpass::g_missTotal = m0;
+    for (auto& m : cpass::g_miss) m = 0;
+    for (int v = 0; v < 4; ++v) cpass::NoteLdr(v, kW, kH);
+  }
   // R47: the tone-map arm's state-call toggle points go only into slots holding d3d11's own entry (the split filter
   // re-hooks its slots over any other pointer, taking it as its original: mutual forwarding, stack overflow live).
   {

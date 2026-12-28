@@ -116,7 +116,7 @@ static partial class SettingsMatrixTests
         return new(new ControlService(dist, Path.Combine(root, name, "state")), inventory, Path.Combine(root, name), Path.GetFullPath(neural), alt);
     }
 
-    static void SeedVerifiedRuntime(string path)
+    internal static void SeedVerifiedRuntime(string path)
     {
         var field = typeof(NativeBinary).GetField("VerifiedRuntimes", BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new Exception("NativeBinary.VerifiedRuntimes is gone: the matrix cannot plan DLSS 5 without a signed runtime");
@@ -215,6 +215,8 @@ static partial class SettingsMatrixTests
             else if (name == nameof(VrProfile.NeuralRuntimePath)) { variants.Add((name + "=null", p => p with { NeuralRuntimePath = null })); variants.Add((name + "=missing", p => p with { NeuralRuntimePath = Path.Combine(pc.Base, "nowhere", "nvngx_dlssnr.dll") })); }
             else if (name == nameof(VrProfile.RuntimeManifestPath)) { variants.Add((name + "=steamvr", p => p with { RuntimeManifestPath = pc.Inventory.SteamVrRuntime })); variants.Add((name + "=missing", p => p with { RuntimeManifestPath = Path.Combine(pc.Base, "nowhere", "runtime.json") })); variants.Add((name + "=null", p => p with { RuntimeManifestPath = null })); }
             else if (name == nameof(VrProfile.QuadViewsLayerDirectory)) variants.Add((name + "=alternative (developer)", p => p with { DeveloperOptions = true, QuadViewsLayerDirectory = pc.AltQuadViews }));
+            else if (name == nameof(VrProfile.ScreenEngineDirectory)) foreach (var (label, v) in new (string, string?)[] { ("the engine", ScreenEngineTests.Engine("matrix")), ("null", null), ("another folder", pc.Base), ("network", @"\\server\share\engine") })
+                foreach (var output in Enum.GetValues<ScreenFrameGenOutput>()) variants.Add(($"{name}={label}, {output}", p => p with { Desktop = true, ScreenFrameGen = true, ScreenFrameGenOutput = output, ScreenEngineDirectory = v }));
             else if (name is nameof(VrProfile.EngineDevPayloadPath) or nameof(VrProfile.EngineDevIniPath))
             {
                 var ext = name == nameof(VrProfile.EngineDevPayloadPath) ? ".dll" : ".ini";
@@ -493,7 +495,7 @@ static partial class SettingsMatrixTests
             {
                 var lua = new LuaOptions(Encoding.UTF8.GetString(file.Content));
                 foreach (var c in file.LuaChanges!) if (LuaOptions.NormalizeLiteral(lua.Get(c.Path.Split('.'))) != LuaOptions.NormalizeLiteral(c.InstalledRaw)) problem($"{what}: options.lua {c.Path} is not the recorded value");
-                if (launch.Desktop && file.LuaChanges!.Any(c => c.Path is not ("miscellaneous.launcher" or "sound.main_layout"))) problem($"{what}: Optimizations only changes DCS's VR or graphics settings: {string.Join(", ", file.LuaChanges!.Select(c => c.Path))}");
+                if (launch.Desktop && file.LuaChanges!.Any(c => !(c.Path is "miscellaneous.launcher" or "sound.main_layout" || c.Path == "graphics.maxFPS" && launch.ScreenFpsLimit != ScreenFpsLimitMode.Preserve || c.Path == "graphics.sync" && launch.ScreenDisableVSync || c.Path == "graphics.Upscaling" && launch.UsesDxgiLoader || c.Path == "VR.enable" && launch.UsesScreenEngine))) problem($"{what}: Optimizations only changes DCS's VR or graphics settings: {string.Join(", ", file.LuaChanges!.Select(c => c.Path))}");
             }
             catch (InvalidDataException e) { problem($"{what}: options.lua does not parse after the plan: {e.Message}"); }
         // Files present exactly when what reads them runs.
@@ -507,7 +509,8 @@ static partial class SettingsMatrixTests
         // A route that cannot run an option: it is off in the files.
         if (launch.Desktop)
         {
-            if (manifests.Count > 0 || byName.ContainsKey("dxgi.dll")) problem($"{what}: Optimizations only installs OpenXR layers or Cheeky");
+            if (manifests.Count > 0) problem($"{what}: Optimizations only installs OpenXR layers");
+            if (byName.ContainsKey("dxgi.dll") != (r.NeuralOnMonitor || r.ScreenFrameGen) || byName.ContainsKey("CheekyFoveatedDLSSHost.dll") != (r.NeuralOnMonitor && !r.ScreenFrameGen)) problem($"{what}: Optimizations only installs Cheeky exactly with DLSS 5 on the monitor, and the frame generation engine alone with frame generation");
             foreach (var key in env.Keys.Where(k => k.StartsWith("XR_", StringComparison.Ordinal))) problem($"{what}: Optimizations only sets {key}");
         }
         if (r.Runtime == RuntimeKind.VirtualDesktop && (r.Gaze != GazeMode.Fixed && !r.QuestPro && !r.MetaLink || r.FoveaSource != FoveaSource.Profile)) problem($"{what}: Quest 3 VD keeps an eye-tracked focus or Pimax Play's values");

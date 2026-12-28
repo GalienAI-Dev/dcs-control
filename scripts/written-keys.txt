@@ -62,6 +62,7 @@ DcsQvCull	ChainFast	AsubGpuGrid
 DcsQvCull	Color	CheckBoundCache
 DcsQvCull	Color	Mode
 DcsQvCull	Color	ModeKey
+DcsQvCull	Color	Monitor
 DcsQvCull	Color	PanelGamut
 DcsQvCull	Color	StarSize
 DcsQvCull	Color	SwapProbe

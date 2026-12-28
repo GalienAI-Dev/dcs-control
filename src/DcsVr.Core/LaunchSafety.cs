@@ -138,16 +138,16 @@ public static class LaunchSafety
 
     /// <summary>Every game folder a profile writes to: Saved Games\DCS\Config (options.lua), Saved Games\DCS\Scripts
     /// (the engine optimizations' hook and module, prefetch fix included) and, only for the Cheeky loader (DLSS 5,
-    /// Foveated SR), DCS's bin folder. Optimizations only never needs the DCS install folder.</summary>
+    /// Foveated SR) or the monitor's frame generation, DCS's bin folder.</summary>
     public static IReadOnlyList<string> ProfileFolders(VrProfile profile, InventorySnapshot inventory)
     {
         var folders = new List<string>();
         if (inventory.OptionsPath is { } options && Path.GetDirectoryName(options) is { } config)
         {
             folders.Add(config);
-            if (profile.ForLaunch().UsesEngineModule && Path.GetDirectoryName(config) is { } savedGames) folders.Add(Path.Combine(savedGames, "Scripts"));
+            if (profile.ForLaunch() is { } launch && (launch.UsesEngineModule || launch.UsesScreenEngine) && Path.GetDirectoryName(config) is { } savedGames) folders.Add(Path.Combine(savedGames, "Scripts"));
         }
-        if (profile.ForLaunch().UsesCheeky && inventory.DcsExecutable is { } exe && Path.GetDirectoryName(exe) is { } bin) folders.Add(bin);
+        if (profile.ForLaunch().UsesDxgiLoader && inventory.DcsExecutable is { } exe && Path.GetDirectoryName(exe) is { } bin) folders.Add(bin);
         return folders;
     }
 

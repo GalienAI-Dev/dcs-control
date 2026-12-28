@@ -54,6 +54,12 @@ void FrameEnd(uint64_t frame, int count, int lastCount, int offset) {
 }
 }  // namespace hmdtr
 
+extern bool g_cpSynced;  // with the colour pass, below
+// [Color] Monitor=1: a frame of DCS on a screen, without HMD views in it or in the frame before. Its main view is view 0.
+bool MonitorFrame(bool key, bool synced, int hmdOrd, int lastHmdCount) {
+  return key && synced && hmdOrd == 0 && lastHmdCount == 0;
+}
+
 void CloseRun() {
   State& s = g_s;
   Run& r = s.run;
@@ -125,6 +131,10 @@ void CloseRun() {
     if (hmd && cmask::Active()) cmask::NoteRun(r, idx, s.lastHmdCount, g_runMv);  // R70: with the run's MV target
     // R51 VrFx: every HMD view's run (GazeDof's depth; both effects' projection).
     if (hmd && idx >= 0 && idx <= 3 && vrfx::Wanted()) FxKeepRun(r, idx);
+    // On a screen: G vision needs the main view's projection. Each view is tone-mapped before the next one's G-buffer, so
+    // the newest run is the one the tone map belongs to (with DLSS a cockpit display's can be larger than the main view's).
+    if (!hmd && vrfx::Wanted() && MonitorFrame(cpass::g_monitorKey.load(std::memory_order_relaxed), g_cpSynced, s.hmdOrd, s.lastHmdCount))
+      FxKeepRun(r, 0);
     if (!ConeSampling()) target = false;
     if (target && !s.sampled) {
       s.sampled = true;

@@ -12,7 +12,7 @@
 - [What the app does](#what-the-app-does)
 - [Requirements](#requirements)
 - [Install](#install), [Updates](#updates) and [DCS versions and notices](#dcs-versions-and-notices)
-- [First run](#first-run): [Read settings from this PC](#read-settings-from-this-pc), [Guided setup](#guided-setup), [The window](#the-window), [Optimizations only](#optimizations-only-any-other-headset-or-no-vr), [Quest 3 through Virtual Desktop](#quest-3-through-virtual-desktop), [Pico 4](#pico-4), [Quest Pro through Virtual Desktop](#quest-pro-through-virtual-desktop), [SteamVR headset](#steamvr-headset), [Meta Quest (Link)](#meta-quest-link)
+- [First run](#first-run): [Read settings from this PC](#read-settings-from-this-pc), [Guided setup](#guided-setup), [The window](#the-window), [Optimizations only](#optimizations-only-any-other-headset-or-no-vr), [Frame generation on a monitor](#frame-generation-on-a-monitor), [Quest 3 through Virtual Desktop](#quest-3-through-virtual-desktop), [Pico 4](#pico-4), [Quest Pro through Virtual Desktop](#quest-pro-through-virtual-desktop), [SteamVR headset](#steamvr-headset), [Meta Quest (Link)](#meta-quest-link)
 - [The pages](#the-pages), in the order of the page list:
   - [Home](#home)
   - Performance: [Engine Optimizations](#engine-optimizations), [CPU Boost](#cpu-boost), [Flight helpers](#flight-helpers)
@@ -80,7 +80,7 @@ No headset, or one that is not listed below? Choose **Optimizations only**: DCS 
 | **Quad Views** | DCS draws a sharp *focus area* where you look (eye tracked, or fixed in the center) and a lighter *periphery* around it. |
 | **Frame generation** | Generated frames fill the gaps between DCS's own. With Only when needed it pauses while DCS keeps up. |
 | **DLSS 5** | NVIDIA's neural rendering of light and materials, on the focus area. You bring the NVIDIA file. |
-| **Color and vision, Depth** | Color fixes for DCS in VR, night vision, glare, G vision, and more natural depth. |
+| **Color and vision, Depth** | Color fixes for DCS, night vision, glare, G vision, and more natural depth. |
 
 On the **Meta Quest 3** the focus area stays in the center and the features that follow your eyes are off (see [Quest 3 through Virtual Desktop](#quest-3-through-virtual-desktop)). On the **Meta Quest Pro** it follows your eyes. With a [SteamVR headset](#steamvr-headset) or [Meta Quest (Link)](#meta-quest-link) it starts in the center; with eye tracking you can let it follow your eyes.
 
@@ -182,7 +182,7 @@ Closing it before **Launch DCS** writes nothing.
 ### The window
 
 - **Top bar**: your headset, the preset in use, and **Launch DCS**, the one button you need. The menu beside it has **Launch in 2D**, **Apply only** (writes the settings without starting DCS), **Files Launch DCS writes**, **Back to stock DCS** and **End DCS**. While DCS runs, **Change live** turns live changes on or off ([Live changes](#live-changes-while-dcs-runs)).
-- **Page list**: Home, Performance, Picture, Color and vision, Depth, Sound, Keys and panel, then In flight, Last flight, Presets, VR add-ons, Setup and Help. A page with several features has a tab for each. With Optimizations only, what needs a headset is hidden.
+- **Page list**: Home, Screen (with Optimizations only), Performance, Picture, Color and vision, Depth, Sound, Keys and panel, then In flight, Last flight, Presets, VR add-ons, Setup and Help. A page with several features has a tab for each. With Optimizations only, what needs a headset is hidden.
 - **Settings**: the main ones are on the page. The ones you rarely touch are under **Advanced**. A greyed-out setting says what it is waiting for.
 - **Undo**: when you change something, a bar names it, with **Undo** next to it. **Review** lists all changes, each with **Put back**. **Back to the last launch** brings back the settings DCS last started with.
 - **Search** finds settings and actions, also by everyday words such as *stutter* or *shimmer*.
@@ -197,9 +197,33 @@ A headset with a runtime of its own (Varjo, Windows Mixed Reality; for a Pico se
 - **Engine Optimizations** and **CPU Boost**;
 - **Free video memory** under Flight helpers;
 - **DLSS improvements**, when DCS upscales with DLSS;
+- **DLSS 5**, off until you turn it on here (see [DLSS 5](#dlss-5));
+- **Screen frame generation**, off until you turn it on ([below](#frame-generation-on-a-monitor));
+- **Color**, **Night vision and glare** and **G vision** under Color and vision, on the monitor too;
 - **3D headphone audio**.
 
-The app does not touch DCS's VR, frame limit or vertical sync options. Choosing your headset again brings your VR features back as they were.
+The **Screen** page is for DCS on a monitor. It lists what works there, with the keys in flight, and has two settings of its own:
+
+- **Monitor frame limit**: **Match monitor** sets DCS's limit to the refresh rate of your main monitor, **Just below** to 3 FPS less (for G-SYNC and FreeSync), **Custom** to your own value.
+- **Turn off VSync on the monitor**: less delay, but the picture can tear.
+
+Both are off at first: until you choose one, the app does not touch DCS's frame limit or vertical sync. It never touches DCS's VR options, except with Screen frame generation, which needs VR off. If you fly in VR with this choice, leave them all as they are. Choosing your headset again brings your VR features back as they were.
+
+### Frame generation on a monitor
+
+The **Screen frame generation** tab of the Screen page adds generated frames between those of DCS. **Experimental**: not flown yet. The frame generation for headsets cannot run on a monitor, so this one uses another engine, OptiScaler in the version LDNKS094 made for DCS. It holds files of NVIDIA and AMD, so it is not in DCS Control and you download it yourself.
+
+1. Get the portable ZIP of the expanded version from [LDNKS094's DCS Control](https://github.com/LDNKS094/dcs-control/releases) and unpack it to a folder that stays. Do not start or install that program.
+2. Choose **Optimizations only**, turn on **Screen frame generation** and select that folder under **Engine folder**. The app checks each file of the engine against the list that comes with it.
+3. If another program that works on DLSS is in DCS, such as OptiShade or your own OptiScaler, uninstall it from DCS first. Two of them do not run together.
+
+- **Frame generation method**: **NVIDIA** needs an RTX 40 or 50 card. **FidelityFX** runs on any RTX card.
+- **Frames shown**: 2×, or 3× and 4× on an RTX 50.
+- **Sharp HUD on a monitor**: leaves the HUD out of the generated part of the picture. For the best result also add `HUD_MFD_after_DLSS = true` to `Saved Games\DCS\Config\autoexec.cfg`; the app never edits that file. Turn it off if DCS flickers or crashes.
+- **Monitor frame limit** is about the frames you see: at 2×, DCS renders half of them.
+- **DLSS 5** then runs in the same engine. Its key in flight must be one without Ctrl, Alt or Shift, and **Text correction** and **Match brightness** do nothing.
+
+Launch DCS turns VR off and Upscaling to DLSS in DCS while it is on. Turning it off, or Back to stock DCS, removes the engine and restores both. It needs video memory: with 12 GB or less, try it without DLSS 5 first.
 
 ### Quest 3 through Virtual Desktop
 
@@ -476,6 +500,8 @@ The presets need the bundled Quad Views. Another letter chosen in flight applies
 
 NVIDIA's neural rendering of light and materials. With Quad Views it works on the focus area; DCS's own DLSS keeps running as usual.
 
+**On a monitor**, with [Optimizations only](#optimizations-only-any-other-headset-or-no-vr), DLSS 5 has a switch of its own, off by default: the one of your VR profile does not turn it on there. It works on the whole picture, or with **DLSS 5 area on the monitor** on its central 90, 80, 70 or 50%, which takes less GPU time; the edges then keep standard DLSS. Launch DCS sets Upscaling to DLSS in DCS while it is on; Back to stock DCS puts your setting back. **Experimental**: not flown on a monitor yet.
+
 **The DLSS 5 file: bring your own.** You need NVIDIA's `nvngx_dlssnr.dll`, version **310.8** or **310.9**. It is not included, NVIDIA does not offer it for download on its own, and DCS Control cannot provide it or point you to one. It is not `nvngx_dlss.dll`, the DLSS file games ship. While it is missing, the page shows its name with **Copy**, to search the web for it. Choose it once with **Browse**, or let **Read settings from this PC** find it: the app checks it and keeps a copy for all presets. A file that does not fit is refused with the reason.
 
 **RTX 20, 30 and 40 cards.** NVIDIA's file runs on RTX 50 cards only. Community patches make it run on older RTX cards, and DCS Control accepts such a file when you choose it with **Browse**. It is not NVIDIA's release and DCS Control cannot check that it is safe: use only a source you trust, at your own risk. You need a `.dll` file, never an installer. On an RTX 50 card use NVIDIA's original file.
@@ -504,14 +530,14 @@ Lighter DLSS in the periphery, for stereo **without** Quad Views. With Quad View
 
 ![Color](screenshots/visual-realism.png)
 
-Color correction in the headset. Off by default, about 0.05–0.1 ms per frame.
+Color correction, in the headset or on a monitor. Off by default, about 0.05–0.1 ms per frame.
 
 - **Color mode**: **Fix** gives deeper blacks and both eyes the same brightness. **Enhanced** adds film-like color, warmer light at sunrise and sunset, and eyes that adapt to light and dark; Night vision and Light glare come with it. **Off** is DCS's own picture.
 - Fix and Enhanced each have their own **Brightness**, **Night brightness**, **Saturation**, **Golden-hour warmth** and **Adaptation**.
 - **Panel color correction**: for oversaturated colors on Crystal Super panels. Use this correction or Pimax's, not both.
 - The **Color mode key** (none set; Alt+Shift+F9 is free) goes through Off, Fix and Enhanced.
 
-Turn off **Color Grading** in DCS's graphics settings to use Fix or Enhanced. The effects under Color and vision, Far depth, Helmet symbols and Sharp HUD don't work with **MSAA**: set Anti-aliasing in DCS to DLAA, DLSS or off.
+Turn off **Color Grading** in DCS's graphics settings to use Fix or Enhanced. The effects under Color and vision, Far depth, Helmet symbols and Sharp HUD don't work with **MSAA**: set Anti-aliasing in DCS to DLAA, DLSS or off. To see the colors and G vision on a monitor, choose **Optimizations only**. There they don't work with ReShade or another D3D wrapper in DCS's `bin` folder.
 
 ### Light fixes
 
@@ -536,7 +562,7 @@ Both work with **Enhanced** and are on there. Turn either off on this page.
 
 ### G vision
 
-Gray-out, tunnel vision and blackout under G, and a red tint below about −2 G. It works together with DCS's own G effect: **DCS G effect** on **Auto** follows the G-EFFECT option in DCS. **G vision strength** 1 allows a full blackout. With eye tracking the tunnel follows your gaze. In multiplayer the server must allow the export of your own aircraft's data.
+Gray-out, tunnel vision and blackout under G, and a red tint below about −2 G. It works together with DCS's own G effect: **DCS G effect** on **Auto** follows the G-EFFECT option in DCS. **G vision strength** 1 allows a full blackout. With eye tracking the tunnel follows your gaze; on a monitor it stays in the center. In multiplayer the server must allow the export of your own aircraft's data.
 
 ### Eye-focus blur
 
@@ -718,7 +744,7 @@ While DCS runs, settings marked **Live** change within about a second. **Change 
 
 ### Can I use DCS Control without VR?
 
-Yes. Choose **Optimizations only** in the headset menu. Engine Optimizations, CPU Boost, Free video memory, DLSS improvements and 3D headphone audio work on a monitor. This choice does not switch VR off in DCS. To fly on the monitor and keep your VR profile, use **Launch in 2D**.
+Yes. Choose **Optimizations only** in the headset menu. Engine Optimizations, CPU Boost, Free video memory, DLSS improvements, DLSS 5, Color and G vision and 3D headphone audio work on a monitor, and [frame generation](#frame-generation-on-a-monitor) with an engine you download. This choice does not switch VR off in DCS. To fly on the monitor and keep your VR profile, use **Launch in 2D**.
 
 ### Which headsets work?
 

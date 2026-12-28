@@ -232,8 +232,8 @@ public static partial class Diagnostics
         // Depth boost, OFXR, Cheeky) had nothing to do. Their rows say so instead of a mismatch; their logs, if any, are
         // from an earlier VR flight. Engine Optimizations, the CPU optimizations and 3D audio run on the monitor too.
         var in2D = launch is { State: "launch-dcs", In2D: true };
-        void AddVr(string part, string configured, string ran, bool mismatch, string? said = null, string? name = null, string? set = null) =>
-            rows.Add((in2D ? new RanRow(part, configured, NotExpectedIn2D, false) : new RanRow(part, configured, ran, mismatch)) with { Name = name, Set = set, Said = in2D ? "Not used: DCS ran in 2D" : said });
+        void AddVr(string part, string configured, string ran, bool mismatch, string? said = null, string? name = null, string? set = null, bool onMonitor = false) =>
+            rows.Add((in2D && !onMonitor ? new RanRow(part, configured, NotExpectedIn2D, false) : new RanRow(part, configured, ran, mismatch)) with { Name = name, Set = set, Said = in2D && !onMonitor ? "Not used: DCS ran in 2D" : said });
         // A layer that was not loaded leaves its last log as it was: one from before this DCS start says nothing about it.
         bool Old(DateTime? written) => launch?.SessionStart is { } began && written is { } at && FlightFeatures.Before(began, at);
         static string Clock(DateTimeOffset at) => LogClock.Minutes(at.LocalDateTime);
@@ -354,12 +354,14 @@ public static partial class Diagnostics
                 panelLayer == false, panelLayer switch { true => "Loaded", false => "Not loaded", _ => noLog });
 
         // DLSS 5 / Foveated SR (Cheeky).
-        var cheekyWanted = p is null ? noProfile : p.NeuralRendering ? "DLSS 5" + (p.UsesQuadFocus ? " on the focus area" : "") : p.UsesFoveatedDlss ? "Foveated SR" : "off";
+        var cheekyWanted = p is null ? noProfile : p.UsesScreenEngine ? "off: the monitor's frame generation engine is installed" + (p.NeuralRendering ? " and runs DLSS 5" : "") : p.NeuralRendering ? "DLSS 5" + (p.UsesQuadFocus ? " on the focus area" : "") : p.UsesFoveatedDlss ? "Foveated SR" : "off";
         var cheekyRan = flight?.Dlss5 is { } n ? n.State + (n.Version is { } v ? " " + v : "") + (n.Error is { } err ? ": " + err : "") + (n.Rejected > 0 ? ", some frames skipped" : "") + (n.OnAtExit is { } on ? on ? ", on at exit" : ", off at exit" : "") : "no Cheeky log for this session";
         AddVr("DLSS 5 / Foveated SR (Cheeky)", cheekyWanted, cheekyRan, p?.UsesCheeky == true && flight is not null && flight.Dlss5?.State != "ran",
             flight?.Dlss5 is null ? noLog : cheekyRan.Replace("not-started", "not started", StringComparison.Ordinal),
             p?.NeuralRendering == true ? "DLSS 5" : p?.UsesFoveatedDlss == true ? "Foveated Super Resolution" : "DLSS 5 and Foveated Super Resolution",
-            p?.NeuralRendering != true && p?.UsesFoveatedDlss == true ? "on" : p?.NeuralRendering == true ? p.UsesQuadFocus ? "on, focus area" : "on" : null);
+            p?.NeuralRendering != true && p?.UsesFoveatedDlss == true ? "on" : p?.NeuralRendering == true ? p.UsesQuadFocus ? "on, focus area" : "on" : null,
+            // DLSS 5 of Optimizations only is made for the monitor.
+            onMonitor: p is { Desktop: true, NeuralRendering: true });
 
         // DLSS improvements: both columns name the parts by the page's labels (Configured in the page's order); Ran comes
         // from the module's "dlss repair: summary" lines, auto exposure from its DLSS creation lines (the flags DLSS was

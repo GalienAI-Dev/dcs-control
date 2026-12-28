@@ -114,7 +114,7 @@ public sealed partial class ControlService(string distributionRoot, string state
 
     /// <summary>True when DLSS 5 is on and the profile names no runtime file that exists, so the saved copy is used.</summary>
     public static bool UsesSavedRuntime(VrProfile profile) =>
-        profile.NeuralRendering && (string.IsNullOrWhiteSpace(profile.NeuralRuntimePath) || !File.Exists(profile.NeuralRuntimePath));
+        profile.NeuralRuns && (string.IsNullOrWhiteSpace(profile.NeuralRuntimePath) || !File.Exists(profile.NeuralRuntimePath));
 
     /// <summary>The profile with the saved runtime copy filled in when it has no runtime path of its own (or one that no
     /// longer exists). Profiles keep a null path, meaning "use the saved copy"; only checks and deployment see it filled.</summary>
@@ -123,7 +123,7 @@ public sealed partial class ControlService(string distributionRoot, string state
     public VrProfile ResolveNeuralRuntime(VrProfile profile, out string? savedSha256)
     {
         savedSha256 = null;
-        if (!profile.NeuralRendering) return profile;
+        if (!profile.NeuralRuns) return profile;
         var store = SavedRuntime;
         if (UsesSavedRuntime(profile) && store.Current() is { } saved) profile = profile with { NeuralRuntimePath = saved.Path };
         if (!string.IsNullOrWhiteSpace(profile.NeuralRuntimePath) && Path.GetFullPath(profile.NeuralRuntimePath).Equals(store.DllPath, StringComparison.OrdinalIgnoreCase))
@@ -159,13 +159,13 @@ public sealed partial class ControlService(string distributionRoot, string state
     public ForeignDxgi? ForeignDxgi(VrProfile profile, InventorySnapshot inventory)
     {
         var launch = profile.ForLaunch();
-        if (!launch.UsesCheeky || inventory.DcsExecutable is not { } exe || Path.GetDirectoryName(exe) is not { } bin) return null;
+        if (!launch.UsesDxgiLoader || inventory.DcsExecutable is not { } exe || Path.GetDirectoryName(exe) is not { } bin) return null;
         var path = Path.Combine(bin, "dxgi.dll");
         try
         {
             if (!File.Exists(path)) return null;
             var hash = Hashing.FileSha256Cached(path);
-            if (IsOurLoader(path, hash)) return null;
+            if (IsOurLoader(path, hash) || launch.UsesScreenEngine && IsScreenEngine(launch, hash)) return null;
             var info = FileVersionInfo.GetVersionInfo(path);
             var product = new[] { info.ProductName, info.FileDescription, info.CompanyName }.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))?.Trim();
             return new(path, product, hash);
@@ -180,6 +180,13 @@ public sealed partial class ControlService(string distributionRoot, string state
         ReadAppliedProfile()?.Journal.Entries.Any(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase) && e.InstalledSha256 == hash) == true
         || !Leftovers.UpstreamHashes.Contains(hash) && OwnHashes().Contains(hash);
 
+    /// <summary>The engine this profile names is what is in bin already (its record lost, or copied there by hand).</summary>
+    private static bool IsScreenEngine(VrProfile launch, string hash)
+    {
+        try { return ScreenEngine.Locate(launch.ScreenEngineDirectory, launch.ScreenFrameGenOutput).Files.Any(f => f.Path == ScreenEngine.Loader && f.Sha256 == hash); }
+        catch (InvalidDataException) { return false; }
+    }
+
     /// <summary>ReShade or another program that wraps DCS's graphics from DCS's bin folder (GitHub #50), whatever the
     /// profile: this app's own loader is not one, the pilot's dxgi.dll it chained as dxgi2.dll is. Null when none.</summary>
     public GraphicsAddon? GraphicsAddon(InventorySnapshot inventory)
@@ -193,21 +200,25 @@ public sealed partial class ControlService(string distributionRoot, string state
     }
 
     /// <summary>
-    /// The pilot's own dxgi.dll to chain after the DLSS 5 loader as bin\dxgi2.dll: the one in bin now, or the one an
+    /// The pilot's own dxgi.dll to chain after the DLSS 5 loader as bin\dxgi2.dll (after the monitor's engine as
+    /// bin\dxgi-original.dll): the one in bin now, or the one an
     /// earlier apply set aside (its backup). Null when there is none, when chaining is off, or when bin\dxgi2.dll
-    /// belongs to another program (it is never replaced for this).
+    /// belongs to another program (it is never replaced for this). An OptiScaler is never chained behind the monitor's
+    /// engine, which is one itself.
     /// </summary>
     public byte[]? ChainedDxgi(VrProfile profile, InventorySnapshot inventory)
     {
-        if (!profile.KeepOtherDxgi || !profile.ForLaunch().UsesCheeky || inventory.DcsExecutable is not { } exe || Path.GetDirectoryName(exe) is not { } bin) return null;
+        var launch = profile.ForLaunch();
+        if (!profile.KeepOtherDxgi || !launch.UsesDxgiLoader || inventory.DcsExecutable is not { } exe || Path.GetDirectoryName(exe) is not { } bin) return null;
         try
         {
             var originals = Originals.Read().Files;
             OriginalFile? Recorded(string name) => originals.FirstOrDefault(f => string.Equals(Path.GetFullPath(f.Path), Path.GetFullPath(Path.Combine(bin, name)), StringComparison.OrdinalIgnoreCase));
-            var second = Path.Combine(bin, "dxgi2.dll");
-            if (File.Exists(second) && Recorded("dxgi2.dll") is not { Foreign: false }) return null;
-            if (ForeignDxgi(profile, inventory) is { } now) return File.ReadAllBytes(now.Path);
-            return Recorded("dxgi.dll") is { Foreign: true, BackupFile: { } backup } ? File.ReadAllBytes(PathPolicy.UnderRoot(Originals.Directory, backup)) : null;
+            var name = launch.UsesScreenEngine ? ScreenEngine.ChainedName : "dxgi2.dll";
+            if (File.Exists(Path.Combine(bin, name)) && Recorded(name) is not { Foreign: false }) return null;
+            var own = ForeignDxgi(profile, inventory) is { } now ? now.Path
+                : Recorded("dxgi.dll") is { Foreign: true, BackupFile: { } backup } ? PathPolicy.UnderRoot(Originals.Directory, backup) : null;
+            return own is null || launch.UsesScreenEngine && ScreenEngine.IsOptiScaler(FileVersionInfo.GetVersionInfo(own).ProductName) ? null : File.ReadAllBytes(own);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
     }
@@ -272,8 +283,12 @@ public sealed partial class ControlService(string distributionRoot, string state
                     if (!File.Exists(path) || !Matches(path))
                         throw new InvalidDataException("The DLSS 5 and Foveated Super Resolution components are modified or incomplete.");
                 }
-                layer = Path.Combine(DistributionRoot, "components/CheekyOpenXRLayer.dll");
-                if (!Matches(layer)) throw new InvalidDataException("Cheeky layer is modified or incomplete.");
+                // Optimizations only runs DLSS 5 without the OpenXR layer (DeploymentPlanner).
+                if (!profile.Desktop)
+                {
+                    layer = Path.Combine(DistributionRoot, "components/CheekyOpenXRLayer.dll");
+                    if (!Matches(layer)) throw new InvalidDataException("Cheeky layer is modified or incomplete.");
+                }
             }
             var quad = Path.Combine(DistributionRoot, "components/quadviews");
             if (profile.QuadViews == QuadProvider.QuadViewsFoveated && string.IsNullOrWhiteSpace(profile.QuadViewsLayerDirectory))
@@ -321,7 +336,7 @@ public sealed partial class ControlService(string distributionRoot, string state
                 if (!File.Exists(pupilShift) || !File.Exists(pupilShift + ".sha256") || !Matches(pupilShift))
                     throw new InvalidDataException("The pupil shift layer is modified or incomplete.");
             }
-            return new DeploymentPlanner(new(ofxr, cheeky, layer, quad, ofxrLayer, engine, pupilShift)).Build(profile, inventory, ManagedRoot, draft, appliedFovea, ownedSettings, savedNeuralSha, ChainedDxgi(profile, inventory), ShaderCacheDirectoryFor(inventory.OptionsPath),
+            return new DeploymentPlanner(new(ofxr, cheeky, layer, quad, ofxrLayer, engine, pupilShift, profile.UsesScreenEngine ? ScreenEngine.Locate(profile.ScreenEngineDirectory, profile.ScreenFrameGenOutput) : null)).Build(profile, inventory, ManagedRoot, draft, appliedFovea, ownedSettings, savedNeuralSha, ChainedDxgi(profile, inventory), ShaderCacheDirectoryFor(inventory.OptionsPath),
                 profile.UsesBinauralAudio ? Hrtf.ForDeployment() : null, live, savedNeuralLength);
         }
         // A component is the file its .sha256 names. Live mode writes no component: it takes the .sha256 as it is and

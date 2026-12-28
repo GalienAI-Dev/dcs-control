@@ -4,6 +4,7 @@
  * the profile and the commands are in the scripts after it; app.js calls initializeLayout(). */
 const ICONS = {
   home:'M3.5 16.5a8.5 8.5 0 1 1 17 0 M12 16.5l4.2-5.8 M6.3 11.4l1.1.7 M12 8.2v1.3 M17.7 11.4l-1.1.7 M13.3 16.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0Z M5 20h14',
+  screen:'M3 4.5h18v12H3Z M9 20h6 M12 16.5V20',
   performance:'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z M12 3v2.6 M12 18.4V21 M3 12h2.6 M18.4 12H21 M5.6 5.6l1.9 1.9 M16.5 16.5l1.9 1.9 M5.6 18.4l1.9-1.9 M16.5 7.5l1.9-1.9',
   boost:'M6 6h12v12H6Z M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3 M12.8 8.5 10.2 12.3h3.6l-2.6 3.7',
   picture:'M3 8V5a2 2 0 0 1 2-2h3 M16 3h3a2 2 0 0 1 2 2v3 M21 16v3a2 2 0 0 1-2 2h-3 M8 21H5a2 2 0 0 1-2-2v-3 M6 12c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4s-4.4-1.3-6-4Z M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
@@ -21,7 +22,7 @@ const ICONS = {
   help:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6 M12 16.4v.2',
   warn:'M12 4 2.8 19.5h18.4Z M12 10v4.5 M12 17v.3', check:'M5 12.5l4.5 4.5L19 7.5', down:'M5 9l7 7 7-7'
 };
-const GROUP_ICONS = {engine:'performance', boost:'boost', quad:'picture', stability:'picture', framegen:'framegen', edges:'picture', rotation:'programs', dlss:'dlss', dlss5:'dlss', color:'vision', far:'depth', depthboost:'depth', audio:'sound'};
+const GROUP_ICONS = {engine:'performance', boost:'boost', quad:'picture', stability:'picture', framegen:'framegen', screenfg:'framegen', edges:'picture', rotation:'programs', dlss:'dlss', dlss5:'dlss', color:'vision', far:'depth', depthboost:'depth', audio:'sound'};
 const icon = (id, extra = '') => `<svg class="ic${extra}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id]}"/></svg>`;
 
 // ---- Sections and tabs ---------------------------------------------------------------------------------------------
@@ -31,14 +32,16 @@ const sectionOf = id => UI.sections.find(s => s.id === id || s.tabs.includes(id)
 /** The names earlier versions gave their pages, with the block they are now. */
 const PLACES = {overview:['home'], foveation:['quad'], visual:['color'], osd:['keys'], perception:['far'], diagnostics:['help','checksBlock'], checks:['help','checksBlock'], support:['help','packageCard'],
   recovery:['help','stockBlock'], stock:['help','stockBlock'], guide:['help','guideBlock'], updates:['help','updatesCard']};
-const groupHidden = (id, p) => Boolean(p?.desktop && UI.groups[id].vr);
+const groupHidden = (id, p) => Boolean(p && (p.desktop ? UI.groups[id].vr : UI.groups[id].screen));
 const tabHidden = (tab, p) => UI.tabGroups(tab).every(g => groupHidden(g, p));
 const sectionHidden = (s, p) => s.tabs.length > 0 && s.tabs.every(t => tabHidden(t, p));
 /** A feature's switch is on: its setting is neither off nor empty. */
+/** The setting a feature's switch changes: DLSS 5 has one of its own on a monitor. */
+const featurePath = (id, p) => p?.desktop && UI.groups[id].monitorFeature || UI.groups[id].feature;
 function groupOn(id, p) {
   if (!p || groupHidden(id, p)) return false;
   if (id === 'night') return p.colorMode === 'Enhanced' && Boolean(p.nightVision || p.glare);
-  const path = UI.groups[id].feature; if (!path) return false;
+  const path = featurePath(id, p); if (!path) return false;
   if (path === 'foveatedDlss') return foveatedSr(p);
   if (id === 'lights') return usesEvenLights(p);
   const v = p[path]; return Boolean(v) && v !== 'Off' && v !== 'None';
@@ -80,10 +83,13 @@ function showBlock(id) {
   for (let box = target.closest('details'); box; box = box.parentElement.closest('details')) box.open = true;
   target.scrollIntoView({block:'start'});
 }
+/** The sections Ctrl+1 to Ctrl+0 open: Screen, which VR does not have, leaves the others their number. */
+const numberedSections = () => UI.sections.filter(s => !s.noKey);
 function buildNavigation() {
-  UI.sections.forEach((s, i) => {
+  UI.sections.forEach(s => {
+    const i = numberedSections().indexOf(s);
     if (s.apart) $('navigation').append(document.createElement('hr'));
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'nav-'+s.id; b.className = 'nav'; const key = i < 9 ? i + 1 : i === 9 ? 0 : null;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'nav-'+s.id; b.className = 'nav'; const key = i < 0 ? null : i < 9 ? i + 1 : i === 9 ? 0 : null;
     b.innerHTML = `${icon(s.id)}<span>${s.name}</span><span class="n" id="navState-${s.id}" hidden></span>`;
     b.title = key === null ? s.name : `${s.name} (Ctrl ${key})`; if (key !== null) b.setAttribute('aria-keyshortcuts','Control+'+key);
     b.addEventListener('click',() => { if (page === 'live' && s.id === 'live') return; navigate(s.id); }); $('navigation').append(b);
@@ -392,15 +398,15 @@ function renderTrouble() {
 }
 
 // ---- Home ------------------------------------------------------------------------------------------------------------
-const HOME = [[['Speed and smoothness',['engine','boost','quad','framegen']],['Sound',['audio']]],[['Picture and depth',['dlss','color','far','depthboost','stability','rotation','dlss5']]]];
+const HOME = [[['Speed and smoothness',['engine','boost','quad','framegen','screenfg']],['Sound',['audio']]],[['Picture and depth',['dlss','color','far','depthboost','stability','rotation','dlss5']]]];
 const HOME_KEYS = {engine:'engine', boost:'boost', quad:'quad', framegen:'framegen', dlss5:'dlss'};
 let lastColor = 'Fix';
 function buildHome() {
   $('featureList').innerHTML = HOME.map(column => `<div>${column.map(([title, ids]) => `<section class="home-group"><h2>${title}</h2>${ids.map(id => { const g = UI.groups[id];
     return `<div class="feature" id="feature-${id}">${icon(GROUP_ICONS[id])}<div><button type="button" class="home-name" data-open-group="${id}" aria-label="${g.name}: open settings"><b id="featureTitle-${id}">${g.name}</b><small id="featureSummary-${id}"></small></button><small class="ran" id="featureRan-${id}" hidden></small><div class="feature-notes" id="featureNotes-${id}"></div></div><input type="checkbox" class="switch" role="switch" id="featureCheck-${id}" data-group="${id}" aria-labelledby="featureTitle-${id}" aria-describedby="featureSummary-${id} featureRan-${id}"></div>`; }).join('')}</section>`).join('')}</div>`).join('');
   $('featureList').addEventListener('change',e => {
-    const id = e.target.dataset?.group; if (!id || busy) return; const on = e.target.checked, path = UI.groups[id].feature;
-    if (id === 'dlss5') { profile.neuralRendering = on; resolveFeatures(profile); }
+    const id = e.target.dataset?.group; if (!id || busy) return; const on = e.target.checked, path = featurePath(id, profile);
+    if (id === 'dlss5') { profile[path] = on; resolveFeatures(profile); }
     else if (HOME_KEYS[id]) setFeature(profile, HOME_KEYS[id], on);
     else if (id === 'color') profile.colorMode = on ? lastColor : 'Off';
     else profile[path] = on;
@@ -411,7 +417,8 @@ function buildHome() {
 function homeSummary(id, p) {
   if (!groupOn(id, p)) return UI.groups[id].line;
   if (HOME_KEYS[id]) return featureSummary(HOME_KEYS[id], p);
-  if (id === 'color') return valueText(fieldOf('colorMode'), p)+(Number(p.panelGamut) ? ' · Panel color correction' : '');
+  if (id === 'screenfg') return `${screenFrames(p)}× · ${valueText(fieldOf('screenFrameGenOutput'), p)}`+(p.screenFrameGenSharpHud ? ' · Sharp HUD' : '');
+  if (id === 'color') return valueText(fieldOf('colorMode'), p)+(Number(p.panelGamut) && !p.desktop ? ' · Panel color correction' : '');
   if (id === 'far') return 'Strength: '+valueText(fieldOf('farDepthPreset'), p);
   if (id === 'depthboost') return `${valueText(fieldOf('depthBoostMode'), p)} · up to ×${num(depthMax(p))}`;
   if (id === 'stability') return 'Strength: '+num(p.peripheryStabilityStrength);
@@ -421,7 +428,7 @@ function renderHomeRows() {
   if (profile.colorMode !== 'Off') lastColor = profile.colorMode;
   const notes = featureNotes(profile);
   HOME.flat().flatMap(([,ids]) => ids).forEach(id => {
-    const on = groupOn(id, profile), box = $('featureCheck-'+id), f = fieldOf(UI.groups[id].feature), need = on ? groupNeed(id, profile) : null, ran = on ? featureRan(UI.groups[id].feature) : null;
+    const on = groupOn(id, profile), box = $('featureCheck-'+id), f = fieldOf(featurePath(id, profile)), need = on ? groupNeed(id, profile) : null, ran = on ? featureRan(UI.groups[id].feature) : null;
     const row = $('feature-'+id); row.hidden = groupHidden(id, profile) || (id === 'rotation' && !on && !vectorXrFound()); row.classList.toggle('on', on);
     box.checked = on; box.disabled = busy || (!on && Boolean(f?.condition && !f.condition(profile)));
     const summary = homeSummary(id, profile); $('featureSummary-'+id).textContent = summary; $('featureSummary-'+id).title = summary;
