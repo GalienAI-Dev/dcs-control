@@ -45,6 +45,7 @@ namespace {
 #include "r142_test.h"  // R142: the ini reload diff, the engine key set, frame times around a reload
 #include "measure_kit_test.h"  // Perf audit 2026-11-10: the measurement kit's pure parts (measure_kit.h, bench.h)
 #include "bs_gating_test.h"  // blind-spot audit B3: bench / census hooks gated
+#include "vram_moved_test.h"  // the vram line's last part: what Windows moved out of the card's memory (a kernel of its own)
 #include "trees_by_limit_test.h"  // N4: distant trees by what limits (pure rule, perf_mon wiring; QV_TREES_ONLY=1: only these)
 #include "ipd_learn_sparse_test.h"  // extended IPD dormancy: the learner frame decision ([D3D] CockpitIpdLearnSparse)
 #include "invariants_test.h"  // engine parts: all off = stock, kill switch = stock, app ini round trip, defaults
@@ -57,7 +58,7 @@ namespace {
 
 // Wall time per group in ms (qv_shard.h: what it is for, how it was measured).
 const qvshard::Cost kCosts[] = {
-    {"lptest", 1500}, {"fnvtest", 0}, {"iktest", 2300}, {"scdtest", 29}, {"r142test", 1500}, {"frustum", 0},
+    {"lptest", 1500}, {"fnvtest", 0}, {"iktest", 2300}, {"scdtest", 29}, {"r142test", 1500}, {"frustum", 0}, {"vmovtest", 0},
     {"frame heap", 120}, {"allocator slabs", 39}, {"saccade", 0}, {"benchmark", 13000}, {"swtest", 240}, {"plodtest", 29},
     {"govtest", 630}, {"extest", 50}, {"writerstest", 6300}, {"treestest", 13}, {"ipdsparsetest", 0}, {"diagtest", 380},
     {"fbtest", 1}, {"contracttest", 1500}, {"tptest", 920}, {"ftltest", 230}, {"r59stop", 1}, {"r59helmet", 1}, {"r59tls", 0},
@@ -1026,6 +1027,7 @@ void Groups() {
   if (QvGroup("extest")) extest::Run();
   if (QvGroup("writerstest")) writerstest::Run();
   if (QvTimingGroup("phygtest")) phygtest::Run();       // payload hygiene: RtLeanOff 16384 / 32768 and the off-thread levers each equal the old code
+  if (QvGroup("vmovtest")) vmovtest::Run();        // vram_moved.h: the two figures, their windows, an adapter that does not answer
   if (QvGroup("treestest")) treestest::Run();      // N4: distant trees by what limits (pure rule on synthetic seconds, perf_mon wiring)
   if (QvGroup("ipdsparsetest")) ipdsparsetest::Run();  // extended IPD dormancy (CockpitIpdLearnSparse) and the R2 / sparse keys' defaults
   if (QvTimingGroup("fabtest")) fabtest::Run();        // [Bench] FrameAb: frame-block A/B (scheduler, statistics, render-thread entry, worker run)

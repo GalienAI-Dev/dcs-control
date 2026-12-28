@@ -14,7 +14,7 @@
 //   warmup:     shader-variant compile start and end
 //   toggle:     kill switch: the 10 s before and the 10 s after (2 s settle)
 //   vram:       every [Log] VramIntervalSec (60 s): DXGI local budget/usage, then the peak use and the lowest budget
-//               of the seconds since the last line (D3DKMT)
+//               of the seconds since the last line (D3DKMT), then what Windows moved out of the card (vram_moved.h)
 //   governor:   every stage change, with its evidence
 //
 // GPU busy: the 3D engine nodes' running time (D3DKMTQueryStatistics, the
@@ -1259,12 +1259,14 @@ struct VramSeen {
   }
 };
 VramSeen g_vramSeen;
+vrammoved::Tracker g_vramMoved;
 // Once per second, by the kernel's call and not DXGI's (ReadVram's threading note).
 void VramSecond() {
   D3DKMT_QUERYVIDEOMEMORYINFO q{};  // hProcess null: this one
   q.hAdapter = g_kmt.adapter;
   q.MemorySegmentGroup = D3DKMT_MEMORY_SEGMENT_GROUP_LOCAL;
   if (g_kmt.vm && g_kmt.adapter && g_kmt.vm(&q) == 0 && q.Budget) g_vramSeen.Add(q.CurrentUsage, q.Budget);
+  if (g_kmt.ok) g_vramMoved.Second(g_kmt.qs, g_kmt.luid, KmtSelf());
 }
 
 // Readers parse the line's start (tools/vram/vramcount.py, tools/rig/vramguard.ps1): new figures go to its end.
@@ -1278,9 +1280,10 @@ void LogVram() {
              g_vramSeen.lowest / 1048576.0);
   }
   g_vramSeen = VramSeen();
-  Log("vram: DCS uses %.0f of %.0f MB local budget (%.0f%%), non-local %.0f MB%s%s", v.usage / 1048576.0, v.budget / 1048576.0,
+  Log("vram: DCS uses %.0f of %.0f MB local budget (%.0f%%), non-local %.0f MB%s%s%s", v.usage / 1048576.0, v.budget / 1048576.0,
       100.0 * v.usage / v.budget, v.nlUsage / 1048576.0,
-      v.usage * 10 >= v.budget * 9 ? "   <-- near the budget (textures may be demoted or paged)" : "", seen);
+      v.usage * 10 >= v.budget * 9 ? "   <-- near the budget (textures may be demoted or paged)" : "", seen,
+      g_vramMoved.TakeLine().c_str());
 }
 
 // The process's handle and thread counts and private memory, for the perf line: a leak over a long session (a handle

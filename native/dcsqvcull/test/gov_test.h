@@ -943,8 +943,9 @@ void GpuBusy() {
   Check(!v.ok || (seen.seconds == 1 && near64(seen.peak, v.usage) && near64(seen.lowest, v.budget)),
         "video memory (D3DKMT): usage and budget as DXGI gives them");
   perfmon::g_vramSeen = perfmon::VramSeen();
-  printf("     gpu busy: %s 3D engine %.0f%% (this process %.0f%%) on %zu node(s)\n",
-         envinfo::Utf8(perfmon::g_ad.desc.Description).c_str(), a, p, perfmon::g_kmt.nodes.size());
+  printf("     gpu busy: %s 3D engine %.0f%% (this process %.0f%%) on %zu node(s)%s\n",
+         envinfo::Utf8(perfmon::g_ad.desc.Description).c_str(), a, p, perfmon::g_kmt.nodes.size(),
+         perfmon::g_vramMoved.TakeLine().c_str());
   perfmon::Shutdown();
   perfmon::g_kmt = perfmon::Kmt();
   perfmon::g_ad = perfmon::Adapter();
@@ -1904,6 +1905,8 @@ void LinesRun() {
   if (ad) {
     perfmon::LogGpuEnv();
     perfmon::g_vramSeen = perfmon::VramSeen();
+    perfmon::g_vramMoved = vrammoved::Tracker();
+    perfmon::g_vramMoved.Add({5ull << 20, 40ull << 20, 30ull << 20});
     perfmon::g_vramSeen.Add(900000ull << 20, 3ull << 20);  // two seconds since the last line
     perfmon::g_vramSeen.Add(800000ull << 20, 7ull << 20);
     perfmon::LogVram();
@@ -1995,11 +1998,12 @@ void LinesRun() {
     // What the readers of the line parse stays in front (tools/vram/vramcount.py).
     const auto at = text.find("vram: DCS uses "), next = text.find("vram: DCS uses ", at + 1);
     const std::string line = at == std::string::npos ? "" : text.substr(at, text.find('\n', at) - at);
-    const std::string tail = "; since the last line: peak 900000 MB, lowest budget 3 MB";
+    const std::string tail = "; since the last line: peak 900000 MB, lowest budget 3 MB"
+                             "; moved out by Windows: demoted 5 MB (most 5), beyond non-local 0 MB (most 0)";
     Check(line.find(" MB local budget (") != std::string::npos && line.find("%), non-local ") != std::string::npos &&
               line.size() > tail.size() && line.compare(line.size() - tail.size(), tail.size(), tail) == 0 &&
               next != std::string::npos && text.substr(next, text.find('\n', next) - next).find("peak") == std::string::npos,
-          "vram line: ends with the peak use and the lowest budget of the seconds since the last one");
+          "vram line: ends with the peak use, the lowest budget and what Windows moved out in the seconds since the last one");
   }
   Check(has("toggle: engine OFF; the 10 s before (engine ON)") && has("toggle: the 10 s after (engine OFF"),
         "toggle lines: before and after");
