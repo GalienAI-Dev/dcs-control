@@ -13,9 +13,12 @@ inline int ToneDrawPre(ID3D11DeviceContext* c, int v) {
     g_rejects[kRjNoObjects]++;
     return 0;
   }
+  if (g_rt.monitor && v == 0) MonitorNote(c);
   Bound b;
   const int why = g_cbOn.load(std::memory_order_relaxed) ? CheckBoundCached(c, v, b) : CheckBound(c, v, b);
-  if (why == kRjTarget) {  // no HMD view's: a camera's or a display's tone map. No miss, and no frame begins with it
+  // No HMD view's: a camera's or a display's tone map. No miss, and no frame begins with it. On a screen they come with
+  // view 0's number too, and only the size tells them from the main view.
+  if (why == kRjTarget || (g_rt.monitor && (why == kRjSize || why == kRjUnknownSize))) {
     g_tp.modeOn = false;
     g_rejects[why]++;
     b.Release();

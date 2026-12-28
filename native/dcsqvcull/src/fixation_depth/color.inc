@@ -96,6 +96,7 @@ void ColorBoundary(void* pass, bool begin, int k) {
   if (!cpass::Wanted()) return;
   cpass::NoteDevice(s.dev);
   if (g_cpView >= 0) return;
+  cpass::g_rt.monitor = MonitorFrame(cpass::g_monitorKey.load(std::memory_order_relaxed), g_cpSynced, s.hmdOrd, s.lastHmdCount);
   if (vrfx::Wanted()) FxInputs(v);  // R51
   cpass::TonePassBegin(v);
   if (!g_armTable) g_cpArmOwn = ArmOm(true);

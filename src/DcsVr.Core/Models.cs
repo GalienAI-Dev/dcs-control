@@ -1206,10 +1206,10 @@ public sealed record VrProfile
     [JsonIgnore] public bool UsesAudioToggleKey => UsesBinauralAudio && NeuralHotkeys.TryParse(AudioToggleKey ?? NeuralHotkeys.AudioDefault, out var key) && !key.IsOff;
 
     /// <summary>The color mode hotkey is set (it can switch to any mode in flight).</summary>
-    public bool UsesColorModeKey => !Desktop && NeuralHotkeys.TryParse(ColorModeKey ?? NeuralHotkeys.ColorModeDefault, out var key) && !key.IsOff;
-    /// <summary>The module's color modes run, or can be switched on in flight: VR flights only (the module replaces the
-    /// tone map of the headset's views).</summary>
-    public bool UsesColorMode => !Desktop && (ColorMode != ColorMode.Off || UsesColorModeKey);
+    public bool UsesColorModeKey => NeuralHotkeys.TryParse(ColorModeKey ?? NeuralHotkeys.ColorModeDefault, out var key) && !key.IsOff;
+    /// <summary>The module's color modes run, or can be switched on in flight, in VR or on a monitor (the module
+    /// replaces the tone map of the headset's views, or of the main view on a screen: <see cref="UsesMonitorColor"/>).</summary>
+    public bool UsesColorMode => ColorMode != ColorMode.Off || UsesColorModeKey;
     /// <summary>A VR flight with an eye-tracked Quad Views focus: the pupil shift layer has a gaze to work with.</summary>
     public bool UsesEyeTrackedVr => !Desktop && QuadViews != QuadProvider.None && Gaze == GazeMode.EyeTracked;
     /// <summary>The pupil shift layer reads the gaze itself, with no eye-tracked Quad Views focus to take it from: without
@@ -1224,7 +1224,13 @@ public sealed record VrProfile
     /// <summary>Gaze DoF runs: it needs the gaze, which the pupil shift layer publishes for the module (with Depth boost,
     /// or its [PupilShift] PublishGaze for Visual realism alone).</summary>
     public bool UsesGazeDof => GazeDof && UsesLayerGaze;
-    public bool UsesGVision => GVision && !Desktop;
+    /// <summary>G vision runs, in VR or on a monitor (its G comes from DCS's export, not from the headset).</summary>
+    public bool UsesGVision => GVision;
+    /// <summary>Panel color correction is for the headset's panel: a monitor keeps its own colors.</summary>
+    [JsonIgnore] public bool UsesPanelGamut => PanelGamut != 0 && !Desktop;
+    /// <summary>[Color] Monitor=1: the module finds DCS's main view on a screen, where no headset pass names it. With
+    /// <see cref="Desktop"/> only; a VR flight's file stays as it was.</summary>
+    [JsonIgnore] public bool UsesMonitorColor => Desktop && (UsesColorMode || UsesGVision);
     /// <summary>The pupil shift layer publishes the gaze for the engine module ([PupilShift] PublishGaze=1): for Gaze DoF,
     /// and for G vision's tunnel following the eyes.</summary>
     public bool UsesGazePublish => UsesGazeDof || (UsesGVision && GVisionUseGaze && UsesLayerGaze);

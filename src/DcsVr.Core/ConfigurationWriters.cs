@@ -310,7 +310,7 @@ public static partial class ConfigurationWriters
     /// file stays as it was before Visual realism existed.</summary>
     private static string ColorModeLine(VrProfile p) => p.UsesColorMode ? $"""
 
-        Mode={Int((int)p.ColorMode)}{(p.PanelGamut != 0 ? "\nPanelGamut=" + Int(p.PanelGamut) : "")}
+        Mode={Int((int)p.ColorMode)}{(p.UsesPanelGamut ? "\nPanelGamut=" + Int(p.PanelGamut) : "")}
         """ : "";
 
     /// <summary>Visual realism's sections after [Color]: each color mode's values while a color mode can run, [VrFx] while
@@ -536,7 +536,7 @@ public static partial class ConfigurationWriters
         Mode={(p.UsesPrefetchFix ? p.BoostPrefetch.ToString().ToLowerInvariant() : "off")}
 
         [Color]{ColorModeLine(p)}
-        ModeKey={(p.UsesColorModeKey ? NeuralHotkeys.Environment(p.ColorModeKey, NeuralHotkeys.ColorModeDefault) : "0:0")}{(p.UsesVisualRealism || p.UsesSymbologyLayer ? "\nCheckBoundCache=1" : "")}
+        ModeKey={(p.UsesColorModeKey ? NeuralHotkeys.Environment(p.ColorModeKey, NeuralHotkeys.ColorModeDefault) : "0:0")}{(p.UsesVisualRealism || p.UsesSymbologyLayer ? "\nCheckBoundCache=1" : "")}{(p.UsesMonitorColor ? "\n; DCS on a screen: the widest picture of a frame is the main view.\nMonitor=1" : "")}
         ; Even lights: stars, city lights and the sun's glare look the same in the Quad Views focus area and around it.
         StarSize={(p.UsesEvenLights && p.EvenLightsStars ? 1 : 0)}{VisualSections(p)}
 

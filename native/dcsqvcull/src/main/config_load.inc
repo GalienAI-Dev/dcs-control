@@ -793,6 +793,7 @@ void LoadConfig(bool initial) {
     const int m = static_cast<int>(GetPrivateProfileIntW(L"Color", L"Mode", 0, ini.c_str()));
     g_colorCfg.mode = m >= 0 && m <= 2 ? m : 0;
     g_colorCfg.timing = GetPrivateProfileIntW(L"Color", L"Timing", 0, ini.c_str()) != 0 ? 1 : 0;
+    cpass::g_monitorKey = GetPrivateProfileIntW(L"Color", L"Monitor", 0, ini.c_str()) == 1;
     // R47 (dev A/B, default 3): bit 0 normalize the context table at the tone-map arm, bit 1 its state-call toggle
     // points and the normal-not-ours repair.
     cpass::g_armRepair = static_cast<int>(GetPrivateProfileIntW(L"Color", L"ArmRepair", 3, ini.c_str())) & 3;

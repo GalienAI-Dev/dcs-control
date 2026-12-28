@@ -411,7 +411,7 @@ function buildHome() {
 function homeSummary(id, p) {
   if (!groupOn(id, p)) return UI.groups[id].line;
   if (HOME_KEYS[id]) return featureSummary(HOME_KEYS[id], p);
-  if (id === 'color') return valueText(fieldOf('colorMode'), p)+(Number(p.panelGamut) ? ' · Panel color correction' : '');
+  if (id === 'color') return valueText(fieldOf('colorMode'), p)+(Number(p.panelGamut) && !p.desktop ? ' · Panel color correction' : '');
   if (id === 'far') return 'Strength: '+valueText(fieldOf('farDepthPreset'), p);
   if (id === 'depthboost') return `${valueText(fieldOf('depthBoostMode'), p)} · up to ×${num(depthMax(p))}`;
   if (id === 'stability') return 'Strength: '+num(p.peripheryStabilityStrength);
