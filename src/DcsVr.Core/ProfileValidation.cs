@@ -140,6 +140,11 @@ public static class ProfileValidation
         if (!Enum.IsDefined(profile.FpsLimit)) Error("fps-mode", "Select a recognized DCS frame limit.");
         Range("refresh-rate", profile.HeadsetRefreshHz, 50, 240);
         Range("rendered-fps-cap", profile.RenderedFpsCap, 30, 300);
+        if (profile.Desktop)
+        {
+            if (!Enum.IsDefined(profile.ScreenFpsLimit)) Error("screen-fps-mode", "Select a choice from the list for Monitor frame limit.");
+            Range("screen-fps-cap", profile.ScreenFpsCap, ScreenPacing.Lowest, ScreenPacing.Highest);
+        }
         if (profile.Runtime != RuntimeKind.Pimax && profile.QuadViews == QuadProvider.PimaxNative)
             Error("quad-runtime", "Pimax native Quad Views works only with Pimax headset. Choose Bundled under Quad Views, or Pimax headset under Headset.");
         if (profile.HeadsetWithoutGaze && profile.Gaze == GazeMode.EyeTracked)

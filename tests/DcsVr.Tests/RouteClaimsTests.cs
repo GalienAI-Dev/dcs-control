@@ -76,7 +76,7 @@ static partial class SettingsMatrixTests
 
     /// <summary>The answer of the page's own scripts to <paramref name="question"/> (a function body; <c>cases</c> is
     /// <paramref name="cases"/>), or null without Node.</summary>
-    static string? Ask(string workspace, string dir, string cases, string question)
+    internal static string? Ask(string workspace, string dir, string cases, string question)
     {
         Directory.CreateDirectory(dir);
         string Put(string name, string text) { var path = Path.Combine(dir, name); File.WriteAllText(path, text); return path; }

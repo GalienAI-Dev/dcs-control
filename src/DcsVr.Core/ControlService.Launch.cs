@@ -205,6 +205,8 @@ public sealed partial class ControlService
     /// values for these settings, like any other change DCS makes to them. Returns the "file: key" pairs written.</summary>
     internal IReadOnlyList<string> PrepareMonitorStart()
     {
+        // A profile for the monitor holds the limit and vertical sync chosen for it (ScreenPacing).
+        if (ReadAppliedProfile() is { Profile.Desktop: true }) return [];
         var written = Originals.SetOriginalsForMonitor(MonitorSettings, out var own);
         // Also when nothing had to be written (the pilot's values are the profile's): a change made in this flight counts.
         if (own.Count > 0)

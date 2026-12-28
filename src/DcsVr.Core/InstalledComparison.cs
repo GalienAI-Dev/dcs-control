@@ -82,9 +82,9 @@ internal static class InstalledComparison
     /// pilot's own limit back).</summary>
     internal static string? FrameCapOutOfDate(VrProfile draft, TransactionJournal journal, InventorySnapshot inventory)
     {
-        if (draft.Desktop) return null;
-        var resolved = HeadsetRefresh.Resolve(draft.ForLaunch());
         var set = journal.Entries.Where(e => e.LuaChanges is not null).SelectMany(e => e.LuaChanges!).LastOrDefault(c => c.Path == FrameCapPath)?.InstalledRaw;
+        if (draft.Desktop) return ScreenPacing.CapOutOfDate(draft, FramePacing.PositiveNumber(set));
+        var resolved = HeadsetRefresh.Resolve(draft.ForLaunch());
         if (FramePacing.RequestedCap(resolved) is not { } wanted) return resolved.RefreshUnknown && set is not null ? "the headset's refresh rate is not known now, so DCS keeps your own frame limit" : null;
         // What the profile wrote, or (when it wrote none) what DCS has now.
         if (FramePacing.PositiveNumber(set ?? inventory.DcsSettings.GetValueOrDefault(FrameCapPath)) is { } had && Math.Abs(had - wanted) <= 0.01) return null;

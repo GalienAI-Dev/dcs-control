@@ -276,6 +276,7 @@ details:not(.fold):not(.advanced)>summary:hover{color:var(--amh)}
 .budget span{font-size:13px;color:var(--mu)}
 .budget b{display:block;font:600 22px var(--dis)}
 .budget p{font-size:12px;color:var(--mu)}
+#screenFeatures td:last-child{white-space:nowrap}
 .coverage{max-width:320px;margin:10px 0}
 .coverage-view{--cell:12px;position:relative;width:100%;overflow:hidden;border:1px solid var(--ln2);border-radius:8px;background:linear-gradient(#ffffff0c 1px,transparent 1px),linear-gradient(90deg,#ffffff0c 1px,transparent 1px),var(--field);background-size:var(--cell) var(--cell)}
 .focus-box{--cell:6px;position:absolute;transform:translate(-50%,-50%);border:2px solid var(--am);border-radius:4px;background:linear-gradient(#f5a01a2e 1px,transparent 1px),linear-gradient(90deg,#f5a01a2e 1px,transparent 1px),var(--amd);background-size:var(--cell) var(--cell)}

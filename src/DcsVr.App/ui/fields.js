@@ -343,6 +343,8 @@ function buildFields() {
   // The custom limit right under the select that enables it; the refresh rate source before the value it replaces.
   field('fpsLimit', 'select');
   field('renderedFpsCap', 'number', [30,300,.5], p => p.fpsLimit === 'Custom', 'FPS');
+  field('screenFpsLimit', 'select');
+  field('screenFpsCap', 'number', [30,300,1], p => p.screenFpsLimit === 'Custom', 'FPS');
   field('refreshFromHeadset', 'toggle', null, null, '', vdRoute);
   // Its help says which value is used while the rate is read from the headset (updateControls).
   field('headsetRefreshHz', 'number', [50,240,.5], p => !followsHeadset(p), 'Hz');
@@ -508,17 +510,17 @@ function buildFields() {
   field('diagnosticVram', 'toggle', null, panelOn);
   field('headsetPanelPosition', 'select', null, panelOn);
   // Every in-flight key in one card, in the rail's order: capture fields, greyed out while their feature is off in this
-  // profile. With Optimizations only, the VR keys are hidden: only the Engine Optimizations key works on a monitor.
-  const vrKey = p => p.desktop;
-  field('diagnosticOverlayKey', 'hotkey', null, HOTKEYS.diagnosticOverlayKey.used, '', vrKey);
-  field('frameGenModeKey', 'hotkey', null, HOTKEYS.frameGenModeKey.used, '', vrKey);
-  field('engineToggleKey', 'hotkey', null, HOTKEYS.engineToggleKey.used);
-  field('neuralToggleKey', 'hotkey', null, HOTKEYS.neuralToggleKey.used, '', vrKey);
-  field('pupilShiftToggleKey', 'hotkey', null, HOTKEYS.pupilShiftToggleKey.used, '', vrKey);
-  field('depthBoostToggleKey', 'hotkey', null, HOTKEYS.depthBoostToggleKey.used, '', vrKey);
-  field('farDepthToggleKey', 'hotkey', null, HOTKEYS.farDepthToggleKey.used, '', vrKey);
-  field('colorModeKey', 'hotkey', null, HOTKEYS.colorModeKey.used, '', vrKey);
-  field('audioToggleKey', 'hotkey', null, HOTKEYS.audioToggleKey.used);
+  // profile. On a monitor only the keys of the features it has are there (their group's `key` and `vr` in the catalogue).
+  const onMonitor = path => Object.values(UI.groups).some(g => g.key === path && !g.vr), vrKey = path => p => Boolean(p.desktop && !onMonitor(path));
+  field('diagnosticOverlayKey', 'hotkey', null, HOTKEYS.diagnosticOverlayKey.used, '', vrKey('diagnosticOverlayKey'));
+  field('frameGenModeKey', 'hotkey', null, HOTKEYS.frameGenModeKey.used, '', vrKey('frameGenModeKey'));
+  field('engineToggleKey', 'hotkey', null, HOTKEYS.engineToggleKey.used, '', vrKey('engineToggleKey'));
+  field('neuralToggleKey', 'hotkey', null, HOTKEYS.neuralToggleKey.used, '', vrKey('neuralToggleKey'));
+  field('pupilShiftToggleKey', 'hotkey', null, HOTKEYS.pupilShiftToggleKey.used, '', vrKey('pupilShiftToggleKey'));
+  field('depthBoostToggleKey', 'hotkey', null, HOTKEYS.depthBoostToggleKey.used, '', vrKey('depthBoostToggleKey'));
+  field('farDepthToggleKey', 'hotkey', null, HOTKEYS.farDepthToggleKey.used, '', vrKey('farDepthToggleKey'));
+  field('colorModeKey', 'hotkey', null, HOTKEYS.colorModeKey.used, '', vrKey('colorModeKey'));
+  field('audioToggleKey', 'hotkey', null, HOTKEYS.audioToggleKey.used, '', vrKey('audioToggleKey'));
   // VR add-ons, a page of its own: other programs' OpenXR layers (OtherLayers.AddOns), one line each, with Off for DCS
   // where its manifest allows it (VrProfile.LayersOffForDcs). On every route: Optimizations only uses the same switches.
   $('addOnList').addEventListener('change', e => {
@@ -571,6 +573,7 @@ function buildFields() {
   because(at('frameGenTripleDepthKeep'),p => fgOff(p) ? on('frameGen') : p.runtime === 'SboysSteamVr' ? 'Not through SteamVR.' : p.frameGenFactor !== 3 ? ['Set Generated frames to 3× first.','frameGenFactor'] : on('frameGenDeepPipeline'));
   because(f => ['framegen','fgimage'].includes(f.group),on('frameGen'));
   because(at('renderedFpsCap'),['Set Frame limit to Custom first.','fpsLimit']);
+  because(at('screenFpsCap'),['Set Monitor frame limit to Custom first.','screenFpsLimit']);
   because(at('headsetRefreshHz'),['Read from the headset.','refreshFromHeadset']);
   because(at('engineTimerRefreshUs'),p => on(engine(p) ? 'engineShaderTimeCache' : 'engineOptimizations'));
   because(at('engineDevPayloadPath','engineDevIniPath'),p => on(engine(p) ? 'engineDevMode' : 'engineOptimizations'));

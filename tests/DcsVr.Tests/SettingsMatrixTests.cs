@@ -493,7 +493,7 @@ static partial class SettingsMatrixTests
             {
                 var lua = new LuaOptions(Encoding.UTF8.GetString(file.Content));
                 foreach (var c in file.LuaChanges!) if (LuaOptions.NormalizeLiteral(lua.Get(c.Path.Split('.'))) != LuaOptions.NormalizeLiteral(c.InstalledRaw)) problem($"{what}: options.lua {c.Path} is not the recorded value");
-                if (launch.Desktop && file.LuaChanges!.Any(c => c.Path is not ("miscellaneous.launcher" or "sound.main_layout"))) problem($"{what}: Optimizations only changes DCS's VR or graphics settings: {string.Join(", ", file.LuaChanges!.Select(c => c.Path))}");
+                if (launch.Desktop && file.LuaChanges!.Any(c => !(c.Path is "miscellaneous.launcher" or "sound.main_layout" || c.Path == "graphics.maxFPS" && launch.ScreenFpsLimit != ScreenFpsLimitMode.Preserve || c.Path == "graphics.sync" && launch.ScreenDisableVSync))) problem($"{what}: Optimizations only changes DCS's VR or graphics settings: {string.Join(", ", file.LuaChanges!.Select(c => c.Path))}");
             }
             catch (InvalidDataException e) { problem($"{what}: options.lua does not parse after the plan: {e.Message}"); }
         // Files present exactly when what reads them runs.
