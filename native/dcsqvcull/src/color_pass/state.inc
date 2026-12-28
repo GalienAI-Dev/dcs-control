@@ -58,8 +58,15 @@ inline std::atomic<ID3D11Device*> g_devSeen{nullptr};  // DCS's device as seen o
 inline std::atomic<Objects*> g_obj{nullptr};            // ready objects (owned by the config thread)
 inline Objects g_objStore;
 
+// [Color] Monitor=1 (the app's Optimizations only): DCS on a screen has no CopyToHMDPass, so nothing counts its views or
+// teaches their size. In a frame without HMD views the main view is then the widest tone map (MonitorNote).
+inline std::atomic<bool> g_monitorKey{false};
+// With Monitor=1 under a D3D wrapper (ReShade in DCS's bin, common on a screen): off, as the DLSS masks (GitHub #61).
+inline std::atomic<bool> g_refused{false};
+
 inline bool Wanted() {
-  return (g_mode.load(std::memory_order_relaxed) != 0 || g_timing.load(std::memory_order_relaxed) != 0 || vrfx::Wanted() ||
+  return !g_refused.load(std::memory_order_relaxed) &&
+         (g_mode.load(std::memory_order_relaxed) != 0 || g_timing.load(std::memory_order_relaxed) != 0 || vrfx::Wanted() ||
           g_symWant.load(std::memory_order_relaxed)) &&
          !g_fault.load(std::memory_order_relaxed);
 }
@@ -119,6 +126,10 @@ struct Rt {
   // genuine HMD tone map. A non-HMD target (mirror) has none of these sizes.
   UINT knownW[kMaxSizes] = {}, knownH[kMaxSizes] = {};
   int knownN = 0, knownNext = 0;
+  // A frame on a screen: the main view's size, the widest tone map of this frame, frames in a row without the main view.
+  bool monitor = false;
+  UINT monW = 0, monH = 0, monMaxW = 0, monMaxH = 0;
+  int monUnseen = 0;
   int learnFrames = 32;             // HMD views left to learn (CopyToHMDPass draw arms; 8 frames of 4 views)
   ULONGLONG lastRelearn = 0;
   int lastView = 99;
@@ -288,6 +299,7 @@ inline int CheckTarget(ID3D11DeviceContext* c, Bound& b) {
   return kRjCount;
 }
 inline int CheckSize(const Bound& b) {
+  if (g_rt.monitor) return !g_rt.monW ? kRjUnknownSize : b.rtd.Width == g_rt.monW && b.rtd.Height == g_rt.monH ? kRjCount : kRjSize;
   if (!g_rt.knownN) return kRjUnknownSize;
   if (!SizeKnown(b.rtd.Width, b.rtd.Height)) return kRjSize;
   return kRjCount;
@@ -343,6 +355,35 @@ inline int CheckBound(ID3D11DeviceContext* c, int v, Bound& b) {
   if (r == kRjCount) r = CheckSize(b);
   if (r == kRjCount) r = CheckInputs(c, b);
   return r;
+}
+
+// The main view on a screen, by size: a sensor picture or a mirror is narrower than the window. The widest tone map of a
+// frame counts from the next frame on. A smaller one takes over only after kMonitorSettle frames without the size known
+// (a lower resolution), so a frame that draws a cockpit display alone does not make it the main view.
+constexpr int kMonitorSettle = 60;
+inline bool Wider(UINT w, UINT h, UINT w2, UINT h2) { return w != w2 ? w > w2 : h > h2; }
+inline void MonitorNote(ID3D11DeviceContext* c) {
+  Bound x;
+  if (CheckTarget(c, x) == kRjCount) {
+    const int in = CheckInputs(c, x);
+    // With a 3D LUT it is still the main view: ToneDrawPre then says that DCS's color grading is on.
+    if ((in == kRjCount || in == kRjLut) && Wider(x.rtd.Width, x.rtd.Height, g_rt.monMaxW, g_rt.monMaxH))
+      g_rt.monMaxW = x.rtd.Width, g_rt.monMaxH = x.rtd.Height;
+  }
+  x.Release();
+}
+// At each frame start (render thread).
+inline void MonitorFrameEnd() {
+  Rt& r = g_rt;
+  const UINT w = r.monMaxW, h = r.monMaxH;
+  r.monMaxW = r.monMaxH = 0;
+  if (!w || (w == r.monW && h == r.monH)) {
+    if (w) r.monUnseen = 0;
+    return;
+  }
+  if (!Wider(w, h, r.monW, r.monH) && ++r.monUnseen < kMonitorSettle) return;
+  r.monW = w, r.monH = h, r.monUnseen = 0;
+  if (g_log) g_log("colour: main view on the screen %ux%u (the widest tone map of a frame without HMD views)", w, h);
 }
 
 // Small exact 2, [Color] CheckBoundCache (SMALL_EXACT2.md #11; R126 7: about 35 COM calls per tone-map draw): the

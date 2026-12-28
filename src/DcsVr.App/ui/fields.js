@@ -57,7 +57,7 @@ const HOTKEYS = {
   pupilShiftToggleKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => usesPupilShift(p),name:'Pupil shift',fallback:'121:5'},
   depthBoostToggleKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','farDepthToggleKey','colorModeKey'],used:p => usesDepthBoost(p),name:'Depth boost',fallback:'121:6'},
   farDepthToggleKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','colorModeKey'],used:p => usesFarDepth(p),name:'Far depth',fallback:'119:6'},
-  colorModeKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey'],used:p => !p.desktop,name:'Color mode',fallback:'Off'},
+  colorModeKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey'],used:() => true,name:'Color mode',fallback:'Off'},
   // GitHub #68 and #71: cycles Native, Auto and 2× in flight; this key and the headset panel's also take a joystick button.
   frameGenModeKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => !p.desktop && p.frameGen !== 'Off',name:'frame generation',fallback:'Off',joystick:true},
   audioToggleKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => Boolean(p.binauralAudio),name:'3D audio',fallback:'117:6'}
@@ -432,9 +432,8 @@ function buildFields() {
   field('farDepthPreset', 'select', null, p => p.farDepth);
   // Visual realism page: the engine module's color modes and [VrFx] effects (installed for them alone too, in its
   // Perception-only mode). Main controls in the cards, the rest in Advanced folds.
-  const vrOnly = p => !p.desktop;
-  field('colorMode', 'select', null, vrOnly);
-  field('panelGamut', 'select', null, colorOn);
+  field('colorMode', 'select');
+  field('panelGamut', 'select', null, colorOn, '', p => p.desktop);
   // Only the chosen mode's fine-tuning shows. With the color mode key, the other mode keeps the values set while it was chosen.
   const fixHidden = p => p.colorMode !== 'Fix', enhancedHidden = p => p.colorMode !== 'Enhanced';
   $('setting-panelGamut').after($('colorTuneTip'));
@@ -462,7 +461,7 @@ function buildFields() {
   field('glareRadius', 'number', [1,20,1], p => enhancedOn(p) && p.glare, '°');
   field('glareStreak', 'number', [0,1,.05], p => enhancedOn(p) && p.glare, 'ratio');
   // G vision first: every VR pilot can use it; Eye-focus blur needs eye tracking.
-  field('gVision', 'toggle', null, vrOnly);
+  field('gVision', 'toggle');
   field('gVisionStrength', 'number', [0,1,.05], gVisionOn, 'ratio');
   field('gVisionMode', 'select', null, gVisionOn);
   field('gVisionTolerance', 'number', [4,10,.5], gVisionOn, 'G');
@@ -470,7 +469,7 @@ function buildFields() {
   // read as None. Auto with the option not read is Complement in the engine (no red-out): greyed out too (REVIEW_R5 #11).
   // Greyed out otherwise, value kept (options review 2026-12-02).
   field('gVisionRedout', 'toggle', null, redoutRuns, '', null, null, p => gVisionOn(p) ? [dcsGEffect() === '' ? 'Set DCS G effect to Full first.' : 'Set DCS G effect to Full, or G-EFFECT to None in DCS.','gVisionMode'] : [`Turn on ${nameOf('gVision')} first.`,'gVision']);
-  field('gVisionUseGaze', 'toggle', null, p => gVisionOn(p) && layerGaze(p), '', noEyes);
+  field('gVisionUseGaze', 'toggle', null, p => gVisionOn(p) && layerGaze(p), '', p => p.desktop || noEyes(p));
   field('gazeDof', 'toggle', null, p => layerGaze(p) || Boolean(p.gazeDof), '', noEyes);
   field('gazeDofStrength', 'number', [0,1,.05], usesGazeDof, 'ratio');
   field('gazeDofMaxArcmin', 'number', [1,20,1], usesGazeDof, 'arcmin');
@@ -511,7 +510,7 @@ function buildFields() {
   field('diagnosticVram', 'toggle', null, panelOn);
   field('headsetPanelPosition', 'select', null, panelOn);
   // Every in-flight key in one card, in the rail's order: capture fields, greyed out while their feature is off in this
-  // profile. With Optimizations only, the VR keys are hidden: the Engine Optimizations and DLSS 5 keys work on a monitor.
+  // profile. With Optimizations only, the VR keys are hidden: those of Engine Optimizations, DLSS 5, Color mode and 3D audio work on a monitor.
   const vrKey = p => p.desktop;
   field('diagnosticOverlayKey', 'hotkey', null, HOTKEYS.diagnosticOverlayKey.used, '', vrKey);
   field('frameGenModeKey', 'hotkey', null, HOTKEYS.frameGenModeKey.used, '', vrKey);
@@ -520,7 +519,7 @@ function buildFields() {
   field('pupilShiftToggleKey', 'hotkey', null, HOTKEYS.pupilShiftToggleKey.used, '', vrKey);
   field('depthBoostToggleKey', 'hotkey', null, HOTKEYS.depthBoostToggleKey.used, '', vrKey);
   field('farDepthToggleKey', 'hotkey', null, HOTKEYS.farDepthToggleKey.used, '', vrKey);
-  field('colorModeKey', 'hotkey', null, HOTKEYS.colorModeKey.used, '', vrKey);
+  field('colorModeKey', 'hotkey', null, HOTKEYS.colorModeKey.used);
   field('audioToggleKey', 'hotkey', null, HOTKEYS.audioToggleKey.used);
   // VR add-ons, a page of its own: other programs' OpenXR layers (OtherLayers.AddOns), one line each, with Off for DCS
   // where its manifest allows it (VrProfile.LayersOffForDcs). On every route: Optimizations only uses the same switches.
@@ -537,7 +536,7 @@ function buildFields() {
   for (const [path, o] of Object.entries(UI.settings)) if (o.needs) field(path, 'toggle', null, o.needs.length ? p => !needOff(o, p) : null, '', o.shown === 'dev' ? p => devHidden(p) && !p[path] : null, null,
     o.needs.length ? p => { const missing = needOff(o, p); return missing ? [`Turn on ${nameOf(missing)} first.`, missing] : null; } : null);
   // The Color mode key beeps too, with Engine Optimizations off.
-  { const f = fields.find(x => x.path === 'engineBeeps'), withEngine = f.condition; f.condition = p => withEngine(p) || Boolean(!p.desktop && parseKey(p.colorModeKey ?? HOTKEYS.colorModeKey.fallback)?.[0]); }
+  { const f = fields.find(x => x.path === 'engineBeeps'), withEngine = f.condition; f.condition = p => withEngine(p) || Boolean(parseKey(p.colorModeKey ?? HOTKEYS.colorModeKey.fallback)?.[0]); }
   placeFields();
   // Why a greyed-out setting waits: [text, the setting to open]. The first rule that fits a field stays.
   const because = (test,why) => fields.filter(test).forEach(f => { if (!f.why) f.why = why; }), at = (...paths) => f => paths.includes(f.path);
@@ -611,7 +610,7 @@ function buildFields() {
   because(f => f.type === 'hotkey',p => p.desktop ? NEEDS_VR : null);
   Object.entries(keyOf).forEach(([key,path]) => { const f = fields.find(x => x.path === key); const off = [`Works while ${nameOf(path)} is on.`,path], group = UI.groupOf[path].group;
     f.why = p => p[path] === true && groupNeed(group, p) || (key === 'neuralToggleKey' ? [off[0],nrPath(p)] : off); });  // on, but it cannot run on this route: what it needs
-  because(f => f.condition && /p\s*=>\s*!p\.desktop|vrOnly/.test(String(f.condition)),NEEDS_VR);
+  because(f => f.condition && /p\s*=>\s*!p\.desktop/.test(String(f.condition)),NEEDS_VR);
 }
 /** Home: what reaches the headset, from the same values as the Frame generation tab's numbers. Nothing
  *  when a value is not known (a refresh rate not read yet, DCS's own frame limit not read, autoexec.cfg's limit). */

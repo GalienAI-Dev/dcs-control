@@ -69,13 +69,13 @@ const usesAnyDlssImprovement = p => DLSS_PARTS.some(k => Boolean(p[k])) && usesD
 const usesFrameGenFineTune = p => Boolean(p.developerOptions) || !usesDlssPart(p, 'dlssEdgeRepair');
 // ---- Visual realism (VrProfile.UsesColorMode, UsesGazeDof, UsesGVision, UsesVisualRealism) ---------------------------
 /** The color mode key is set: it can switch to any mode in flight, so both modes' values are in use. */
-const usesColorKey = p => Boolean(!p.desktop && parseKey(p.colorModeKey ?? 'Off')?.[0]);
-const fixOn = p => !p.desktop && (p.colorMode === 'Fix' || usesColorKey(p));
-const enhancedOn = p => !p.desktop && (p.colorMode === 'Enhanced' || usesColorKey(p));
-const colorOn = p => !p.desktop && (p.colorMode !== 'Off' || usesColorKey(p));
+const usesColorKey = p => Boolean(parseKey(p.colorModeKey ?? 'Off')?.[0]);
+const fixOn = p => p.colorMode === 'Fix' || usesColorKey(p);
+const enhancedOn = p => p.colorMode === 'Enhanced' || usesColorKey(p);
+const colorOn = p => p.colorMode !== 'Off' || usesColorKey(p);
 /** Gaze DoF needs the gaze, which the pupil shift layer publishes from the eye-tracked Quad Views focus. */
 const usesGazeDof = p => Boolean(p.gazeDof && layerGaze(p));
-const gVisionOn = p => Boolean(!p.desktop && p.gVision);
+const gVisionOn = p => Boolean(p.gVision);
 /** DCS's G-EFFECT option (options.lua difficulty.geffect), lower case without quotes; '' when not read. */
 const dcsGEffect = () => String(state?.inventory?.dcsSettings?.['difficulty.geffect'] ?? '').replace(/"/g,'').trim().toLowerCase();
 /** G-EFFECT read as None: G vision's Auto mode then does the full effect. Not read: the engine's Auto complements DCS

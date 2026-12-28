@@ -153,7 +153,7 @@ function updateControls() {
   // Optical flow quality Slow: the same as Medium on real frames, for more GPU (options review 2026-12-02). Shown with Developer
   // options, or while chosen so the choice stays visible; a profile keeps it either way.
   hideChoice('flowPreset','Slow',!profile.developerOptions && profile.flowPreset !== 'Slow');
-  if ($('colorTuneTip')) $('colorTuneTip').hidden = !profile || profile.desktop || profile.colorMode !== 'Off';
+  if ($('colorTuneTip')) $('colorTuneTip').hidden = !profile || profile.colorMode !== 'Off';
   // 3D audio: the HRTF choices, the chosen set's report, what it still needs; Small, Medium and Large follow the switch.
   renderHrtfOptions(); renderHrtfReport();
   document.querySelectorAll('#headPresets [data-head]').forEach(b => { b.disabled = busy || !profile.binauralAudio; b.setAttribute('aria-pressed', String(Number(b.dataset.head) === Number(profile.headCircumferenceCm))); });

@@ -555,6 +555,10 @@ void Tick(bool coneOn, bool gridOn, int verify, const wchar_t* testGaze, bool du
   const bool lmRefused = lmCfg && d3dproxy::MasksRefused(GetTickCount64());
   g_masksRefused.store(lmRefused, std::memory_order_relaxed);
   if (starsz::Wanted()) starsz::g_refused.store(d3dproxy::MasksRefused(GetTickCount64()), std::memory_order_relaxed);
+  const bool colorRefused = cpass::g_monitorKey.load(std::memory_order_relaxed) && d3dproxy::MasksRefused(GetTickCount64());
+  if (colorRefused && !cpass::g_refused.exchange(colorRefused, std::memory_order_relaxed))
+    Log("colour: off on the screen: D3D wrapper %ls ([D3D] ProxyGuard=1)", d3dproxy::WrapperName().c_str());
+  cpass::g_refused.store(colorRefused, std::memory_order_relaxed);
   if (lmRefused && !g_masksRefusedLogged) {
     g_masksRefusedLogged = true;
     const std::wstring name = d3dproxy::WrapperName();
