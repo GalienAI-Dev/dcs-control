@@ -1990,6 +1990,14 @@ void LinesRun() {
               text.find(" threads=", at) != std::string::npos && text.find(" private=", at) != std::string::npos &&
               text.find(" MB", at) != std::string::npos,
           "perf line: handle, thread and private memory counts of the process (a leak shows as a trend)");
+    // Bounds that hold on any PC: what is in RAM fits in it, and what is left is not more than there is.
+    MEMORYSTATUSEX pc{};
+    pc.dwLength = sizeof(pc);
+    GlobalMemoryStatusEx(&pc);
+    Check(c.ramMb > 1 && c.ramMb < pc.ullTotalPhys / 1048576.0 && c.pcRamMb > 0 && c.pcRamMb < pc.ullTotalPhys / 1048576.0 &&
+              c.pcPromiseMb > 0 && c.pcPromiseMb < pc.ullTotalPageFile / 1048576.0 &&
+              text.find(" MB in-ram=", at) != std::string::npos && text.find(" MB pc-free: ram=", at) != std::string::npos,
+          "perf line: what of it is in RAM, and what the PC has left of RAM and of commit");
   }
   Check(has("quad views recognised yes") && has("quad views recognised NO (stereo"), "env views line: quad and stereo");
   Check(has("env: DCS ") && has("OpenXR runtime ") && has("streamers/runtimes running: "), "env start line");

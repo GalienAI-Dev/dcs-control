@@ -1287,10 +1287,12 @@ void LogVram() {
 }
 
 // The process's handle and thread counts and private memory, for the perf line: a leak over a long session (a handle
-// or thread per mission, a private heap that only grows) shows as a trend across the lines (regress-07).
+// or thread per mission, a private heap that only grows) shows as a trend across the lines (regress-07). Private is what
+// Windows promised, not what lies in RAM (that is ramMb), and the PC runs out of either on its own: so what it has left
+// of both. What the private memory is made of: tools/ram/ramsnap.ps1.
 struct ProcCounts {
   unsigned long handles = 0, threads = 0;
-  double privateMb = 0;
+  double privateMb = 0, ramMb = 0, pcRamMb = 0, pcPromiseMb = 0;
   bool ok = false;
 };
 ProcCounts ReadProcCounts() {
@@ -1299,7 +1301,10 @@ ProcCounts ReadProcCounts() {
   if (GetProcessHandleCount(GetCurrentProcess(), &h)) c.handles = h;
   PROCESS_MEMORY_COUNTERS_EX pmc{};
   if (K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc), sizeof(pmc)))
-    c.privateMb = pmc.PrivateUsage / 1048576.0;
+    c.privateMb = pmc.PrivateUsage / 1048576.0, c.ramMb = pmc.WorkingSetSize / 1048576.0;
+  MEMORYSTATUSEX pc{};
+  pc.dwLength = sizeof(pc);
+  if (GlobalMemoryStatusEx(&pc)) c.pcRamMb = pc.ullAvailPhys / 1048576.0, c.pcPromiseMb = pc.ullAvailPageFile / 1048576.0;
   // Threads: this process's own thread list (NtGetNextThread, patch_threads.h). Not a Toolhelp process snapshot:
   // that is a system-wide SystemProcessInformation query (every thread of every process), the snapshot R90 removed
   // from thread placement and code-site patching for its 4-12 ms render-frame spikes. A failed walk: no count.
@@ -1308,11 +1313,13 @@ ProcCounts ReadProcCounts() {
   c.ok = c.handles > 0 && c.threads > 0 && c.privateMb > 0;
   return c;
 }
-// " handles=1234 threads=56 private=7890 MB", or "" when nothing could be read.
+// " handles=1234 threads=56 private=7890 MB in-ram=6500 MB pc-free: ram=20100 MB commit=31000 MB", or "" when nothing
+// could be read.
 std::string ProcCountsText(const ProcCounts& c) {
   if (!c.ok) return std::string();
-  char text[96];
-  snprintf(text, sizeof(text), " handles=%lu threads=%lu private=%.0f MB", c.handles, c.threads, c.privateMb);
+  char text[192];
+  snprintf(text, sizeof(text), " handles=%lu threads=%lu private=%.0f MB in-ram=%.0f MB pc-free: ram=%.0f MB commit=%.0f MB",
+           c.handles, c.threads, c.privateMb, c.ramMb, c.pcRamMb, c.pcPromiseMb);
   return text;
 }
 
