@@ -493,7 +493,7 @@ static partial class SettingsMatrixTests
             {
                 var lua = new LuaOptions(Encoding.UTF8.GetString(file.Content));
                 foreach (var c in file.LuaChanges!) if (LuaOptions.NormalizeLiteral(lua.Get(c.Path.Split('.'))) != LuaOptions.NormalizeLiteral(c.InstalledRaw)) problem($"{what}: options.lua {c.Path} is not the recorded value");
-                if (launch.Desktop && file.LuaChanges!.Any(c => c.Path is not ("miscellaneous.launcher" or "sound.main_layout"))) problem($"{what}: Optimizations only changes DCS's VR or graphics settings: {string.Join(", ", file.LuaChanges!.Select(c => c.Path))}");
+                if (launch.Desktop && file.LuaChanges!.Any(c => c.Path is not ("miscellaneous.launcher" or "sound.main_layout") && !(launch.UsesCheeky && c.Path == "graphics.Upscaling"))) problem($"{what}: Optimizations only changes DCS's VR or graphics settings: {string.Join(", ", file.LuaChanges!.Select(c => c.Path))}");
             }
             catch (InvalidDataException e) { problem($"{what}: options.lua does not parse after the plan: {e.Message}"); }
         // Files present exactly when what reads them runs.
@@ -507,7 +507,8 @@ static partial class SettingsMatrixTests
         // A route that cannot run an option: it is off in the files.
         if (launch.Desktop)
         {
-            if (manifests.Count > 0 || byName.ContainsKey("dxgi.dll")) problem($"{what}: Optimizations only installs OpenXR layers or Cheeky");
+            if (manifests.Count > 0) problem($"{what}: Optimizations only installs OpenXR layers");
+            if (byName.ContainsKey("dxgi.dll") != r.NeuralOnMonitor) problem($"{what}: Optimizations only installs Cheeky exactly with DLSS 5 on the monitor");
             foreach (var key in env.Keys.Where(k => k.StartsWith("XR_", StringComparison.Ordinal))) problem($"{what}: Optimizations only sets {key}");
         }
         if (r.Runtime == RuntimeKind.VirtualDesktop && (r.Gaze != GazeMode.Fixed && !r.QuestPro && !r.MetaLink || r.FoveaSource != FoveaSource.Profile)) problem($"{what}: Quest 3 VD keeps an eye-tracked focus or Pimax Play's values");

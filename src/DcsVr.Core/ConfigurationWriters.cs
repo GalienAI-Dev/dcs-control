@@ -78,6 +78,9 @@ public static partial class ConfigurationWriters
     /// <summary>The model inside the DLSS 5 file (<see cref="VrProfile.NeuralModel"/>), written only for Original.</summary>
     private static string NeuralModelLine(VrProfile p) => p.NeuralModel == NeuralModel.Original ? "\nNrPreset=1" : "";
 
+    /// <summary>DLSS 5 on the whole picture: on a monitor, where there is one view, no eye to align and no gaze to follow.</summary>
+    private static bool WholePicture(VrProfile p) => p.Desktop;
+
     public static string Cheeky(VrProfile p) => $"""
         [CheekyFoveatedDLSS]
         SchemaVersion=1
@@ -89,17 +92,17 @@ public static partial class ConfigurationWriters
         PeripheralDlaaScale={Number(CheekyRange(p.UsesFoveatedDlss ? p.FoveatedDlssPeripheralScale : p.PeripheralScale))}{PeripheralPresetLine(p)}
         Width={Number(p.UsesQuadFocus ? 1 : CheekyRange(p.FoveaWidth))}
         Height={Number(p.UsesQuadFocus ? 1 : CheekyRange(p.FoveaHeight))}
-        CenterMode={(p.Gaze == GazeMode.EyeTracked && !p.UsesQuadFocus ? 1 : 0)}
-        AutoStereoAlignment={(p.UsesQuadFocus ? 0 : 1)}
+        CenterMode={(p.Gaze == GazeMode.EyeTracked && !p.UsesQuadFocus && !WholePicture(p) ? 1 : 0)}
+        AutoStereoAlignment={(p.UsesQuadFocus || WholePicture(p) ? 0 : 1)}
         EyeCalibrationContinuous=0
         GazeSmoothingMs=20
         GazeHoldMs=400
         TransitionWidth=0.04
         NrEnabled={(p.NeuralRendering ? 1 : 0)}
-        NrFoveated={(p.UsesQuadFocus ? (p.UsesCentralNeuralArea || p.UsesNeuralEdgeFade ? 1 : 0) : 1)}
-        NrUseSrFoveation={(p.UsesQuadFocus ? 0 : 1)}
-        NrWidth={Number(p.UsesQuadFocus ? NeuralArea(p) : CheekyRange(p.FoveaWidth))}
-        NrHeight={Number(p.UsesQuadFocus ? NeuralArea(p) : CheekyRange(p.FoveaHeight))}
+        NrFoveated={(p.UsesQuadFocus ? (p.UsesCentralNeuralArea || p.UsesNeuralEdgeFade ? 1 : 0) : WholePicture(p) ? 0 : 1)}
+        NrUseSrFoveation={(p.UsesQuadFocus || WholePicture(p) ? 0 : 1)}
+        NrWidth={Number(p.UsesQuadFocus ? NeuralArea(p) : WholePicture(p) ? 1 : CheekyRange(p.FoveaWidth))}
+        NrHeight={Number(p.UsesQuadFocus ? NeuralArea(p) : WholePicture(p) ? 1 : CheekyRange(p.FoveaHeight))}
         NrRoundness={((p.UsesNeuralEdgeFade || p.UsesCentralNeuralArea) && p.QuadRoundFocus ? 1 : 0)}
         CenterPreset={Int(p.UsesQuadFocus ? p.FocusDlssPreset : p.UsesFoveatedDlss ? p.FoveatedDlssCenterPreset : 0)}
         NrTransitionWidth={Number(p.UsesNeuralEdgeFade ? p.NeuralEdgeFeather : VrProfile.NeuralAreaFeather)}

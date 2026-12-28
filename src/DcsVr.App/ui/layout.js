@@ -35,10 +35,12 @@ const groupHidden = (id, p) => Boolean(p?.desktop && UI.groups[id].vr);
 const tabHidden = (tab, p) => UI.tabGroups(tab).every(g => groupHidden(g, p));
 const sectionHidden = (s, p) => s.tabs.length > 0 && s.tabs.every(t => tabHidden(t, p));
 /** A feature's switch is on: its setting is neither off nor empty. */
+/** The setting a feature's switch changes: DLSS 5 has one of its own on a monitor. */
+const featurePath = (id, p) => p?.desktop && UI.groups[id].monitorFeature || UI.groups[id].feature;
 function groupOn(id, p) {
   if (!p || groupHidden(id, p)) return false;
   if (id === 'night') return p.colorMode === 'Enhanced' && Boolean(p.nightVision || p.glare);
-  const path = UI.groups[id].feature; if (!path) return false;
+  const path = featurePath(id, p); if (!path) return false;
   if (path === 'foveatedDlss') return foveatedSr(p);
   if (id === 'lights') return usesEvenLights(p);
   const v = p[path]; return Boolean(v) && v !== 'Off' && v !== 'None';
@@ -399,8 +401,8 @@ function buildHome() {
   $('featureList').innerHTML = HOME.map(column => `<div>${column.map(([title, ids]) => `<section class="home-group"><h2>${title}</h2>${ids.map(id => { const g = UI.groups[id];
     return `<div class="feature" id="feature-${id}">${icon(GROUP_ICONS[id])}<div><button type="button" class="home-name" data-open-group="${id}" aria-label="${g.name}: open settings"><b id="featureTitle-${id}">${g.name}</b><small id="featureSummary-${id}"></small></button><small class="ran" id="featureRan-${id}" hidden></small><div class="feature-notes" id="featureNotes-${id}"></div></div><input type="checkbox" class="switch" role="switch" id="featureCheck-${id}" data-group="${id}" aria-labelledby="featureTitle-${id}" aria-describedby="featureSummary-${id} featureRan-${id}"></div>`; }).join('')}</section>`).join('')}</div>`).join('');
   $('featureList').addEventListener('change',e => {
-    const id = e.target.dataset?.group; if (!id || busy) return; const on = e.target.checked, path = UI.groups[id].feature;
-    if (id === 'dlss5') { profile.neuralRendering = on; resolveFeatures(profile); }
+    const id = e.target.dataset?.group; if (!id || busy) return; const on = e.target.checked, path = featurePath(id, profile);
+    if (id === 'dlss5') { profile[path] = on; resolveFeatures(profile); }
     else if (HOME_KEYS[id]) setFeature(profile, HOME_KEYS[id], on);
     else if (id === 'color') profile.colorMode = on ? lastColor : 'Off';
     else profile[path] = on;
@@ -421,7 +423,7 @@ function renderHomeRows() {
   if (profile.colorMode !== 'Off') lastColor = profile.colorMode;
   const notes = featureNotes(profile);
   HOME.flat().flatMap(([,ids]) => ids).forEach(id => {
-    const on = groupOn(id, profile), box = $('featureCheck-'+id), f = fieldOf(UI.groups[id].feature), need = on ? groupNeed(id, profile) : null, ran = on ? featureRan(UI.groups[id].feature) : null;
+    const on = groupOn(id, profile), box = $('featureCheck-'+id), f = fieldOf(featurePath(id, profile)), need = on ? groupNeed(id, profile) : null, ran = on ? featureRan(UI.groups[id].feature) : null;
     const row = $('feature-'+id); row.hidden = groupHidden(id, profile) || (id === 'rotation' && !on && !vectorXrFound()); row.classList.toggle('on', on);
     box.checked = on; box.disabled = busy || (!on && Boolean(f?.condition && !f.condition(profile)));
     const summary = homeSummary(id, profile); $('featureSummary-'+id).textContent = summary; $('featureSummary-'+id).title = summary;

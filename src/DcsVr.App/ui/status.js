@@ -225,7 +225,7 @@ function updateControls() {
   const live = state?.activeRoute?.route;
   renderRoutes(live);
   $('headsetPanelAlways').hidden = Boolean(profile.desktop) || profile.frameGen === 'Off';
-  $('dlssFocusCard').hidden = Boolean(profile.desktop) || !profile.neuralRendering; $('resetNeural').parentElement.hidden = !profile.neuralRendering;
+  $('dlssFocusCard').hidden = Boolean(profile.desktop) || !profile.neuralRendering; $('resetNeural').parentElement.hidden = !nr(profile);
   { const tab = UI.sections.find(s => s.tabs.includes(page)) ? page : null; if (tab && tabHidden(tab, profile)) navigate('home'); }
   // The Sboys driver is only needed on the Sboys route.
   $('sboysCard').hidden = headsetOf(profile) !== 'SboysSteamVr' || Boolean(profile.desktop);

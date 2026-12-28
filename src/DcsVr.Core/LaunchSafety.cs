@@ -138,7 +138,7 @@ public static class LaunchSafety
 
     /// <summary>Every game folder a profile writes to: Saved Games\DCS\Config (options.lua), Saved Games\DCS\Scripts
     /// (the engine optimizations' hook and module, prefetch fix included) and, only for the Cheeky loader (DLSS 5,
-    /// Foveated SR), DCS's bin folder. Optimizations only never needs the DCS install folder.</summary>
+    /// Foveated SR), DCS's bin folder.</summary>
     public static IReadOnlyList<string> ProfileFolders(VrProfile profile, InventorySnapshot inventory)
     {
         var folders = new List<string>();

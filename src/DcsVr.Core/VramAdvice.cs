@@ -31,7 +31,8 @@ public static class VramAdvice
     /// memory is unknown).</summary>
     public static ReadinessCheck? Check(VrProfile profile, GpuAdapter? adapter)
     {
-        if (profile.Desktop || adapter?.MemoryBytes is not { } bytes || !IsLow(bytes)) return null;
+        profile = profile.ForLaunch();
+        if (adapter?.MemoryBytes is not { } bytes || !IsLow(bytes)) return null;
         var frameGen = profile.FrameGen != FrameGeneration.Off;
         if (!frameGen && !profile.NeuralRendering) return null;
         var what = frameGen && profile.NeuralRendering ? "Frame generation and DLSS 5 were" : frameGen ? "Frame generation was" : "DLSS 5 was";

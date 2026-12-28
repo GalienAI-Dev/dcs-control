@@ -114,7 +114,7 @@ public sealed partial class ControlService(string distributionRoot, string state
 
     /// <summary>True when DLSS 5 is on and the profile names no runtime file that exists, so the saved copy is used.</summary>
     public static bool UsesSavedRuntime(VrProfile profile) =>
-        profile.NeuralRendering && (string.IsNullOrWhiteSpace(profile.NeuralRuntimePath) || !File.Exists(profile.NeuralRuntimePath));
+        profile.NeuralRuns && (string.IsNullOrWhiteSpace(profile.NeuralRuntimePath) || !File.Exists(profile.NeuralRuntimePath));
 
     /// <summary>The profile with the saved runtime copy filled in when it has no runtime path of its own (or one that no
     /// longer exists). Profiles keep a null path, meaning "use the saved copy"; only checks and deployment see it filled.</summary>
@@ -123,7 +123,7 @@ public sealed partial class ControlService(string distributionRoot, string state
     public VrProfile ResolveNeuralRuntime(VrProfile profile, out string? savedSha256)
     {
         savedSha256 = null;
-        if (!profile.NeuralRendering) return profile;
+        if (!profile.NeuralRuns) return profile;
         var store = SavedRuntime;
         if (UsesSavedRuntime(profile) && store.Current() is { } saved) profile = profile with { NeuralRuntimePath = saved.Path };
         if (!string.IsNullOrWhiteSpace(profile.NeuralRuntimePath) && Path.GetFullPath(profile.NeuralRuntimePath).Equals(store.DllPath, StringComparison.OrdinalIgnoreCase))
@@ -272,8 +272,12 @@ public sealed partial class ControlService(string distributionRoot, string state
                     if (!File.Exists(path) || !Matches(path))
                         throw new InvalidDataException("The DLSS 5 and Foveated Super Resolution components are modified or incomplete.");
                 }
-                layer = Path.Combine(DistributionRoot, "components/CheekyOpenXRLayer.dll");
-                if (!Matches(layer)) throw new InvalidDataException("Cheeky layer is modified or incomplete.");
+                // Optimizations only runs DLSS 5 without the OpenXR layer (DeploymentPlanner).
+                if (!profile.Desktop)
+                {
+                    layer = Path.Combine(DistributionRoot, "components/CheekyOpenXRLayer.dll");
+                    if (!Matches(layer)) throw new InvalidDataException("Cheeky layer is modified or incomplete.");
+                }
             }
             var quad = Path.Combine(DistributionRoot, "components/quadviews");
             if (profile.QuadViews == QuadProvider.QuadViewsFoveated && string.IsNullOrWhiteSpace(profile.QuadViewsLayerDirectory))

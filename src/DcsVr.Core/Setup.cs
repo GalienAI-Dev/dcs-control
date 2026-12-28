@@ -165,7 +165,7 @@ public static class Readiness
             }
         }
         if (profile.Desktop)
-            Add("desktop", CheckState.Manual, "Optimizations only", "DCS runs as you set it up, on the monitor or with another headset, with your own VR settings and headset software. DCS Control adds only Engine Optimizations, CPU Boost and the flight helpers you turned on.");
+            Add("desktop", CheckState.Manual, "Optimizations only", "DCS runs as you set it up, on the monitor or with another headset, with your own VR settings and headset software. DCS Control adds only Engine Optimizations, CPU Boost, the flight helpers" + (profile.NeuralRendering ? " and DLSS 5" : "") + " you turned on.");
         else if (profile.OnMetaLink)
             Add("headset", CheckState.Manual, "Headset and tracking", "Start Link in the headset (cable or Air Link), and set its refresh rate and resolution in Meta Horizon Link. Turn off Asynchronous Spacewarp in Meta's Oculus Debug Tool: it halves the frame rate.", HeadsetRoute.HeadsetGuide(profile));
         else if (profile.OnPicoConnect)

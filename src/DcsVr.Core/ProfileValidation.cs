@@ -479,10 +479,10 @@ public static class ProfileValidation
             }
         }
         // NVIDIA-only processing on a PC without an NVIDIA RTX card would install files that cannot run.
-        if (!profile.Desktop && !GpuInfo.Unknown && !GpuInfo.HasNvidiaRtx)
+        if (!GpuInfo.Unknown && !GpuInfo.HasNvidiaRtx)
         {
             if (profile.UsesCheeky)
-                Error("dlss-gpu", $"DLSS 5 and Foveated Super Resolution need an NVIDIA RTX graphics card; this PC has {GpuInfo.Names}. Turn them off under Picture.");
+                Error("dlss-gpu", profile.Desktop ? $"DLSS 5 needs an NVIDIA RTX graphics card; this PC has {GpuInfo.Names}. Turn it off under Picture." : $"DLSS 5 and Foveated Super Resolution need an NVIDIA RTX graphics card; this PC has {GpuInfo.Names}. Turn them off under Picture.");
             if (profile.FrameGen == FrameGeneration.Nvidia)
                 Error("framegen-gpu", $"NVIDIA optical-flow frame generation needs an NVIDIA RTX graphics card; this PC has {GpuInfo.Names}. Choose FidelityFX under Frame generation: it runs on any graphics card.");
         }

@@ -101,7 +101,7 @@ public static class ProfileMigrations
 
     private static readonly string[] KeysSince082 =
         ["evenLightsCity", "evenLightsStars", "evenLightsSun", "quadHeadFocus", "quadHeadYawGain", "quadHeadPitchGain", "quadHeadYawDeadzone", "quadHeadPitchDeadzone",
-            "neuralModel", "frameGenLowMemory", "headTurnCompensation"];
+            "neuralModel", "frameGenLowMemory", "headTurnCompensation", "neuralOnMonitor"];
 
     /// <summary>In the order they run (and are applied to the applied profile).</summary>
     private static readonly Migration[] Migrations =

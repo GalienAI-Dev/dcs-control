@@ -88,12 +88,13 @@ const usesVisualRealism = p => colorOn(p) || usesGazeDof(p) || gVisionOn(p);
 const usesGazePublish = p => usesGazeDof(p) || Boolean(gVisionOn(p) && p.gVisionUseGaze && layerGaze(p));
 // </uses-rules>
 /** DLSS is known to be off in DCS (ProfileValidation.DcsUsesDlss): neither Upscaling DLSS nor Anti-aliasing DLAA, and
- *  nothing here that Launch DCS turns it on for (Optimizations only runs neither DLSS 5 nor Foveated SR). Not read: false. */
+ *  nothing here that Launch DCS turns it on for (Optimizations only runs DLSS 5 by its own switch, and no Foveated SR). Not read: false. */
 const dcsSetting = key => String(state?.inventory?.dcsSettings?.[key] ?? '').replace(/["']/g,'').trim().toLowerCase();
-const dlssOffInDcs = p => { const upscaling = dcsSetting('graphics.Upscaling'); return Boolean(upscaling && upscaling !== 'dlss' && dcsSetting('graphics.AA') !== 'dlaa' && (p.desktop || !nr(p) && !foveatedSr(p))); };
+const dlssOffInDcs = p => { const upscaling = dcsSetting('graphics.Upscaling'); return Boolean(upscaling && upscaling !== 'dlss' && dcsSetting('graphics.AA') !== 'dlaa' && !nr(p) && (p.desktop || !foveatedSr(p))); };
 /** What keeps a feature that is on (or a whole tab) from running: [text, setting to open], else null. */
 function groupNeed(id, p) {
   if (p && id === 'dlss') return dlssOffInDcs(p) ? [state?.gpu?.nvidiaRtx === false ? `DLSS needs an NVIDIA RTX graphics card, so these settings do nothing here. This PC has ${state.gpu.names}.` : 'DLSS is off in DCS, so these settings do nothing now. In DCS, set Anti-aliasing to DLAA or Upscaling to DLSS.'] : null;
+  if (p && id === 'dlss5') return !p.neuralRuntimePath && state && !state.savedRuntime ? ['The file nvngx_dlssnr.dll is missing.','neuralRuntimePath'] : null;
   if (!p || p.desktop) return null; const vd = noEyes(p), quadNeed = ['Needs the bundled Quad Views.','quadViews'];
   const eyes = vd ? [NO_EYES] : p.quadViews === 'None' ? ['Needs Quad Views.','quadViews'] : ['Needs eye tracking.','gaze'];
   if (id === 'fsr') return p.quadViews === 'None' ? null : ['Works without Quad Views only.','quadViews'];
@@ -102,7 +103,6 @@ function groupNeed(id, p) {
   if (id === 'rotation') return p.quadViews === 'PimaxNative' ? quadNeed : null;
   if (id === 'depthboost') return eyeTrackedVr(p) ? null : eyes;
   if (id === 'pupil' || id === 'dof') return layerGaze(p) ? null : eyes;
-  if (id === 'dlss5') return !p.neuralRuntimePath && state && !state.savedRuntime ? ['The file nvngx_dlssnr.dll is missing.','neuralRuntimePath'] : null;
   return null;
 }
 /** 3D audio's own ear profile is gone: said on its tab, on a monitor too. */

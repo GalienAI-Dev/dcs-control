@@ -144,7 +144,7 @@ public sealed class DeploymentPlanner(ComponentLocations components)
         // (Quad-Views-Foveated, or Pimax's) runs as on any other day (GitHub #65).
         // VectorXR's Quadviews, kept on for DCS, needs the option on as our own provider does (GitHub #82).
         if (profile.QuadViews != QuadProvider.None || VectorXr.RunsQuadViews(profile, inventory)) Require("VR.openxr_quadView", true);
-        else if ((profile.UsesCheeky || OwnQuadViewsOff(profile, inventory, perceptionPresent))
+        else if ((profile.UsesCheeky && !profile.Desktop || OwnQuadViewsOff(profile, inventory, perceptionPresent))
                  && current.Get("VR", "openxr_quadView") is not null) Require("VR.openxr_quadView", false);
         // Cheeky and DLSS 5 work on DCS's DLSS Super Resolution.
         if (profile.UsesCheeky) Require("graphics.Upscaling", "DLSS");
@@ -221,12 +221,17 @@ public sealed class DeploymentPlanner(ComponentLocations components)
             // Up to 0.8.1 some of these files were byte-identical to Cheeky's public release: this mark says DCS Control put them
             // here, so they can be told from a Cheeky the pilot installed if the record of originals is ever lost.
             AddText(PathPolicy.UnderRoot(bin, "CheekyFoveatedDLSS/" + Leftovers.OwnerMark), Leftovers.OwnerMarkText, "DCS Control's mark on its DLSS 5 files");
-            var layerDll = components.CheekyLayerDll ?? throw new InvalidDataException("Cheeky OpenXR layer unavailable.");
-            var deployedDll = PathPolicy.UnderRoot(profileRoot, "cheeky/CheekyOpenXRLayer.dll");
-            Add(deployedDll, Comp(layerDll), "Cheeky OpenXR layer");
-            AddText(PathPolicy.UnderRoot(layersRoot, "cheeky.json"), ConfigurationWriters.LayerManifest("XR_APILAYER_CHEEKY_foveated_dlss", deployedDll, 1, "DCS Control · Cheeky gaze"), "Profile Cheeky manifest");
-            layerNames.Add("XR_APILAYER_CHEEKY_foveated_dlss");
-            environment["CHEEKY_OPENXR_LAYER_DISABLE"] = "1";
+            // The layer brings the gaze and the two eyes' places: with Optimizations only DLSS 5 needs neither, and no layer
+            // of ours is loaded there.
+            if (!profile.Desktop)
+            {
+                var layerDll = components.CheekyLayerDll ?? throw new InvalidDataException("Cheeky OpenXR layer unavailable.");
+                var deployedDll = PathPolicy.UnderRoot(profileRoot, "cheeky/CheekyOpenXRLayer.dll");
+                Add(deployedDll, Comp(layerDll), "Cheeky OpenXR layer");
+                AddText(PathPolicy.UnderRoot(layersRoot, "cheeky.json"), ConfigurationWriters.LayerManifest("XR_APILAYER_CHEEKY_foveated_dlss", deployedDll, 1, "DCS Control · Cheeky gaze"), "Profile Cheeky manifest");
+                layerNames.Add("XR_APILAYER_CHEEKY_foveated_dlss");
+                environment["CHEEKY_OPENXR_LAYER_DISABLE"] = "1";
+            }
             if (profile.NeuralRendering)
             {
                 var neural = Path.GetFullPath(profile.NeuralRuntimePath!);
@@ -629,7 +634,7 @@ public sealed class DeploymentPlanner(ComponentLocations components)
     /// order (Cheeky, bundled Quad Views, OFXR, eye-tracker bridge, Ultraleap, pupil shift, VectorXR). A new layer block
     /// adds its condition here; the planner tests compare this with Build's chain.</summary>
     public static bool LoadsOwnLayers(VrProfile profile, InventorySnapshot inventory, bool perceptionLayerPresent) =>
-        profile.UsesCheeky || profile.QuadViews == QuadProvider.QuadViewsFoveated || LoadsOfxr(profile)
+        profile.UsesCheeky && !profile.Desktop || profile.QuadViews == QuadProvider.QuadViewsFoveated || LoadsOfxr(profile)
         || GazeBridge.Required(profile) && GazeBridge.Find(inventory) is not null
         || LoadsPerceptionLayer(profile, perceptionLayerPresent)
         || !profile.Desktop && profile.KeepsVectorXr && HandTrackingLayer.PlanFor(inventory, VectorXr.LayerName).Load is not null;
@@ -659,7 +664,7 @@ public static class GazeBridge
 {
     /// <summary>An installed bridge has its place in this profile's chain: SteamVR's runtime, an eye-tracked focus and a layer that reads it.</summary>
     public static bool Uses(VrProfile profile) =>
-        profile.Runtime == RuntimeKind.SboysSteamVr && profile.Gaze == GazeMode.EyeTracked && (profile.QuadViews != QuadProvider.None || profile.UsesCheeky);
+        profile.Runtime == RuntimeKind.SboysSteamVr && !profile.Desktop && profile.Gaze == GazeMode.EyeTracked && (profile.QuadViews != QuadProvider.None || profile.UsesCheeky);
 
     /// <summary>The route may need the bridge (an older Sboys driver). Another SteamVR headset gives SteamVR its gaze through
     /// its own driver, or has none: a bridge is used when there is one, never asked for.</summary>

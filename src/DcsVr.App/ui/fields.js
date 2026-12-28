@@ -51,7 +51,7 @@ function keyProblem([vk,mods]) {
   return null;
 }
 const HOTKEYS = {
-  neuralToggleKey:{others:['diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => p.neuralRendering,name:'DLSS 5',fallback:'Ctrl+Shift+F12'},
+  neuralToggleKey:{others:['diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => nr(p),name:'DLSS 5',fallback:'Ctrl+Shift+F12'},
   diagnosticOverlayKey:{others:['neuralToggleKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => headsetPanelWanted(p),name:'headset panel',fallback:'Alt+Shift+F12'},
   engineToggleKey:{others:['neuralToggleKey','diagnosticOverlayKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => engineRuns(p),name:'Engine Optimizations',fallback:'122:6'},
   pupilShiftToggleKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => usesPupilShift(p),name:'Pupil shift',fallback:'121:5'},
@@ -168,7 +168,9 @@ const savedModels = () => /^310[.,]9[.,]/.test(state?.savedRuntime?.version ?? '
 const neuralModels = p => Boolean(p.neuralRuntimePath) || savedModels();
 /** The faster model is known to run: chosen, in a saved file of version 310.9. A file the profile names itself may be 310.8. */
 const usesFasterModel = p => !p.neuralRuntimePath && savedModels() && p.neuralModel !== 'Original';
-const nr = p => p.neuralRendering, flow = p => p.frameGen === 'Nvidia', quad = p => p.quadViews === 'QuadViewsFoveated' && !String(p.quadViewsLayerDirectory ?? '').trim();
+/** DLSS 5 in what is launched (C# VrProfile.NeuralRuns): on a monitor it has a switch of its own. */
+const nr = p => Boolean(p.desktop ? p.neuralOnMonitor : p.neuralRendering), nrPath = p => p.desktop ? 'neuralOnMonitor' : 'neuralRendering';
+const flow = p => p.frameGen === 'Nvidia', quad = p => p.quadViews === 'QuadViewsFoveated' && !String(p.quadViewsLayerDirectory ?? '').trim();
 // Mirrors VrProfile.UsesSymbologyLayer. The file-only override affects only the helmet-only export.
 const helmetSymbolsAvailable = p => !p.desktop && p.frameGen !== 'Off' && (p.frameGenHudSymbology || !p.frameGenHelmetSymbologyOff);
 /** Frame generation only when needed (VrProfile.UsesAdaptiveCadence): Auto only; a pinned 2× or 3× always generates. */
@@ -276,16 +278,17 @@ function buildFields() {
   field('quadSharpening', 'number', [0,1,.01], quad, 'ratio');
   field('quadPeripheryContrast', 'number', [0,1,.05], quad, 'ratio');
   field('quadSharpenTaper', 'toggle', null, quad);
-  field('neuralRendering', 'toggle');
+  field('neuralRendering', 'toggle', null, null, '', p => p.desktop);
+  field('neuralOnMonitor', 'toggle', null, null, '', p => !p.desktop);
   field('neuralRuntimePath', 'path', null, nr);
   $('setting-neuralRuntimePath').append($('runtimeSearch'), $('savedRuntime'));
   field('neuralModel', 'select', null, nr, '', p => !neuralModels(p));
-  field('keepOtherDxgi', 'toggle', null, p => Boolean(p.neuralRendering || p.foveatedDlss));
-  field('neuralFocusArea', 'select', null, p => nr(p) && p.quadViews === 'QuadViewsFoveated' && p.quadFocusAdapter);
+  field('keepOtherDxgi', 'toggle', null, p => Boolean(nr(p) || !p.desktop && p.foveatedDlss));
+  field('neuralFocusArea', 'select', null, p => nr(p) && p.quadViews === 'QuadViewsFoveated' && p.quadFocusAdapter, '', p => p.desktop);
   field('neuralWorkingScale', 'number', [.1,1,.01], nr, 'ratio');
   field('neuralIntensity', 'number', [0,1,.01], nr, 'ratio');
   field('neuralStyle', 'select', null, nr);
-  field('quadNeuralEdgeFade', 'toggle', null, p => nr(p) && p.quadViews === 'QuadViewsFoveated' && p.quadFocusAdapter && p.neuralFocusArea >= 100 && effectiveFovea(p).blend > 0);
+  field('quadNeuralEdgeFade', 'toggle', null, p => nr(p) && p.quadViews === 'QuadViewsFoveated' && p.quadFocusAdapter && p.neuralFocusArea >= 100 && effectiveFovea(p).blend > 0, '', p => p.desktop);
   // The focus preset: Cheeky's with its Quad Views focus adapter, else the engine module's per-view preset
   // (VrProfile.UsesFocusDlssPreset, on its own or with the periphery's). VR only.
   field('focusDlssPreset', 'select', null, p => ((nr(p) || p.foveatedDlss) && p.quadViews === 'QuadViewsFoveated' && p.quadFocusAdapter) || dlssViewPresetsCan(p) || p.focusDlssPreset !== 0, '', p => p.desktop);
@@ -508,12 +511,12 @@ function buildFields() {
   field('diagnosticVram', 'toggle', null, panelOn);
   field('headsetPanelPosition', 'select', null, panelOn);
   // Every in-flight key in one card, in the rail's order: capture fields, greyed out while their feature is off in this
-  // profile. With Optimizations only, the VR keys are hidden: only the Engine Optimizations key works on a monitor.
+  // profile. With Optimizations only, the VR keys are hidden: the Engine Optimizations and DLSS 5 keys work on a monitor.
   const vrKey = p => p.desktop;
   field('diagnosticOverlayKey', 'hotkey', null, HOTKEYS.diagnosticOverlayKey.used, '', vrKey);
   field('frameGenModeKey', 'hotkey', null, HOTKEYS.frameGenModeKey.used, '', vrKey);
   field('engineToggleKey', 'hotkey', null, HOTKEYS.engineToggleKey.used);
-  field('neuralToggleKey', 'hotkey', null, HOTKEYS.neuralToggleKey.used, '', vrKey);
+  field('neuralToggleKey', 'hotkey', null, HOTKEYS.neuralToggleKey.used);
   field('pupilShiftToggleKey', 'hotkey', null, HOTKEYS.pupilShiftToggleKey.used, '', vrKey);
   field('depthBoostToggleKey', 'hotkey', null, HOTKEYS.depthBoostToggleKey.used, '', vrKey);
   field('farDepthToggleKey', 'hotkey', null, HOTKEYS.farDepthToggleKey.used, '', vrKey);
@@ -530,8 +533,9 @@ function buildFields() {
   field('keepVectorXrHeadRotation', 'toggle', null, p => p.keepVectorXrHeadRotation || vectorXrFound(), '', p => p.desktop);
   field('runtimeManifestPath', 'path', null, p => !p.desktop);
   // The switches the catalogue describes completely (needs): an engine part needs no line here.
-  for (const [path, o] of Object.entries(UI.settings)) if (o.needs) field(path, 'toggle', null, o.needs.length ? p => o.needs.every(k => p[k]) : null, '', o.shown === 'dev' ? p => devHidden(p) && !p[path] : null, null,
-    o.needs.length ? p => { const missing = o.needs.find(k => !p[k]); return missing ? [`Turn on ${nameOf(missing)} first.`, missing] : null; } : null);
+  const needOff = (o, p) => o.needs.map(k => k === 'neuralRendering' ? nrPath(p) : k).find(k => !p[k]);
+  for (const [path, o] of Object.entries(UI.settings)) if (o.needs) field(path, 'toggle', null, o.needs.length ? p => !needOff(o, p) : null, '', o.shown === 'dev' ? p => devHidden(p) && !p[path] : null, null,
+    o.needs.length ? p => { const missing = needOff(o, p); return missing ? [`Turn on ${nameOf(missing)} first.`, missing] : null; } : null);
   // The Color mode key beeps too, with Engine Optimizations off.
   { const f = fields.find(x => x.path === 'engineBeeps'), withEngine = f.condition; f.condition = p => withEngine(p) || Boolean(!p.desktop && parseKey(p.colorModeKey ?? HOTKEYS.colorModeKey.fallback)?.[0]); }
   placeFields();
@@ -558,8 +562,8 @@ function buildFields() {
   because(f => f.condition === quad,qvWhy);
   because(at('neuralFocusArea'),p => !nr(p) ? on('neuralRendering') : p.quadViews !== 'QuadViewsFoveated' ? qvWhy(p) : null);
   because(at('quadNeuralEdgeFade'),p => !nr(p) ? on('neuralRendering') : p.quadViews !== 'QuadViewsFoveated' ? qvWhy(p) : p.neuralFocusArea < 100 ? ['Needs DLSS 5 on the whole focus area.','neuralFocusArea'] : effectiveFovea(p).blend > 0 ? null : noEdgeWhy(p));
-  because(f => f.condition === nr,on('neuralRendering'));
-  because(at('keepOtherDxgi','foveaWidth','foveaHeight'),['Turn on DLSS 5 or Foveated Super Resolution first.','neuralRendering']);
+  because(f => f.condition === nr,p => on(nrPath(p)));
+  because(at('keepOtherDxgi','foveaWidth','foveaHeight'),p => p.desktop ? on('neuralOnMonitor') : ['Turn on DLSS 5 or Foveated Super Resolution first.','neuralRendering']);
   because(at('focusDlssPreset','peripheryDlssPreset'),qvWhy);
   const auto = ['Set Generated frames to Auto first.','frameGenFactor'];
   because(at('frameGenAdaptiveCadence'),p => fgOff(p) ? on('frameGen') : auto);
@@ -606,7 +610,7 @@ function buildFields() {
   const keyOf = {frameGenModeKey:'frameGen',diagnosticOverlayKey:'headsetPanel',engineToggleKey:'engineOptimizations',neuralToggleKey:'neuralRendering',pupilShiftToggleKey:'pupilShift',farDepthToggleKey:'farDepth',depthBoostToggleKey:'depthBoost',audioToggleKey:'binauralAudio'};
   because(f => f.type === 'hotkey',p => p.desktop ? NEEDS_VR : null);
   Object.entries(keyOf).forEach(([key,path]) => { const f = fields.find(x => x.path === key); const off = [`Works while ${nameOf(path)} is on.`,path], group = UI.groupOf[path].group;
-    f.why = p => p[path] === true && groupNeed(group, p) || off; });  // on, but it cannot run on this route: what it needs
+    f.why = p => p[path] === true && groupNeed(group, p) || (key === 'neuralToggleKey' ? [off[0],nrPath(p)] : off); });  // on, but it cannot run on this route: what it needs
   because(f => f.condition && /p\s*=>\s*!p\.desktop|vrOnly/.test(String(f.condition)),NEEDS_VR);
 }
 /** Home: what reaches the headset, from the same values as the Frame generation tab's numbers. Nothing
