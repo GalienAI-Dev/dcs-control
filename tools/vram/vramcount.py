@@ -19,7 +19,8 @@ Reads two kinds of lines:
      mission load began during the phase" with "freed <category> ..." rows.
   2. The periodic "vram: DCS uses U of B MB local budget (P%), non-local N MB" line ([Log] VramIntervalSec, default
      60 s; it keeps running across mission loads): the series, the minimum headroom (budget - usage), and the steps
-     (consecutive lines whose usage moved by >= --step-mb), which is where loads and releases show.
+     (consecutive lines whose usage moved by >= --step-mb), which is where loads and releases show. Its end, "moved out
+     by Windows: demoted A MB (most B), beyond non-local C MB (most D)" (vram_moved.h), where the log has it.
 
 Log line prefix: "HH:MM:SS.mmm " (log.inc). Lines from several sessions (a .prev log appended) are kept in order.
 """
@@ -60,6 +61,9 @@ SPLIT_ROW_RX = re.compile(TS + r'\s{4}split (?P<desc>.+?)\s+alive at the peak\s+
 FREED_ROW_RX = re.compile(TS + r'\s{4}freed (?P<desc>.+?)\s+(?P<f>\d+) of\s+(?P<n>\d+) creates,\s+(?P<fm>[\d.]+) of\s+'
                           r'(?P<cm>[\d.]+) MB, alive at the end\s+(?P<alive>[\d.]+) MB')
 PERIODIC_RX = re.compile(TS + r'vram: DCS uses (?P<u>\d+) of (?P<b>\d+) MB local budget \((?P<p>\d+)%\), non-local (?P<n>\d+) MB')
+FIGURE = r'(?:n/a|(?P<{0}>\d+) MB \(most (?P<{0}Most>\d+)\))'
+MOVED_RX = re.compile('; moved out by Windows: demoted ' + FIGURE.format('demoted') + ', beyond non-local ' + FIGURE.format('beyond'))
+MOVED_WORTH_MB = 64  # less is not worth a word: the figures it is the difference of are not from the same moment
 GB = 1024.0
 
 
@@ -83,6 +87,9 @@ def parse(lines):
         if m:
             periodic.append({'ts': m['ts'], 'usage': int(m['u']), 'budget': int(m['b']), 'pct': int(m['p']),
                              'nonLocal': int(m['n'])})
+            moved = MOVED_RX.search(line)
+            if moved:  # a figure Windows gave no answer for: None
+                periodic[-1].update({k: None if x is None else int(x) for k, x in moved.groupdict().items()})
             continue
         if cur is None:
             continue
@@ -249,6 +256,12 @@ def report(res, step_mb=256):
                    f"{max(r['usage'] for r in per)} MB, budget min {min(r['budget'] for r in per)} MB, headroom min "
                    f"{lo['budget'] - lo['usage']} MB at {lo['ts']}; {sum(1 for r in per if r['usage'] > r['budget'])} "
                    f"line(s) over the budget")
+        for key, name in (('demotedMost', 'demoted'), ('beyondMost', 'beyond non-local')):
+            seen = [r for r in per if r.get(key) is not None]
+            if seen:
+                top = max(seen, key=lambda r: r[key])
+                out.append(f"  moved out by Windows, {name}: most {top[key]} MB in the line of {top['ts']}; "
+                           f"{sum(1 for r in seen if r[key] > MOVED_WORTH_MB)} of {len(seen)} line(s) above {MOVED_WORTH_MB} MB")
         for s in steps(per, step_mb):
             out.append(f"  step {s['from']} -> {s['to']}: usage {s['usageDeltaMb']:+d} MB (now {s['usageMb']}), budget "
                        f"{s['budgetDeltaMb']:+d} MB (now {s['budgetMb']})")

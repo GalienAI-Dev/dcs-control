@@ -118,7 +118,7 @@ Rules for keeping it current:
   that is wider than the display and turned.
 - [tools/listening-test/README.md](../tools/listening-test/README.md) and
   [RATING_SHEET.md](../tools/listening-test/RATING_SHEET.md): the blind cockpit space listening test.
-- `tools/fgpace`, `tools/bench`, `tools/abtest`, `tools/etw`, `tools/vram`, `tools/shaders`, `tools/symbols`: measurement
+- `tools/fgpace`, `tools/bench`, `tools/abtest`, `tools/etw`, `tools/vram`, `tools/ram`, `tools/shaders`, `tools/symbols`: measurement
   and analysis scripts; each script's header says what it does.
 - `scripts/`: build, test, release and check scripts; usage is in [DEVELOPING.md](DEVELOPING.md) and the root
   [README](BUILDING.md#build-and-test).

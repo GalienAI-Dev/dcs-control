@@ -167,6 +167,21 @@ class VramCountTests(unittest.TestCase):
         self.assertEqual(st[0]['usageDeltaMb'], 6000)
         self.assertEqual(st[1]['budgetDeltaMb'], -3400)
 
+    def test_moved_out(self):
+        head = ' vram: DCS uses 10539 of 10403 MB local budget (101%), non-local 325 MB; since the last line: peak 11247 MB, lowest budget 9865 MB'
+        log = ['22:59:07.000' + head + '; moved out by Windows: demoted 812 MB (most 1203), beyond non-local 834 MB (most 1210)',
+               '23:00:07.000' + head + '; moved out by Windows: demoted n/a, beyond non-local 12 MB (most 40)',
+               '23:01:07.000' + head]  # a log from before these figures
+        res = vramcount.parse(log)
+        per = res['periodic']
+        self.assertEqual([r['usage'] for r in per], [10539] * 3)
+        self.assertEqual([(r.get('demoted'), r.get('demotedMost')) for r in per], [(812, 1203), (None, None), (None, None)])
+        self.assertEqual([(r.get('beyond'), r.get('beyondMost')) for r in per], [(834, 1210), (12, 40), (None, None)])
+        text = vramcount.report(res)
+        self.assertIn('moved out by Windows, demoted: most 1203 MB in the line of 22:59:07.000; 1 of 1 line(s) above 64 MB', text)
+        self.assertIn('moved out by Windows, beyond non-local: most 1210 MB in the line of 22:59:07.000; 1 of 2 line(s) above 64 MB', text)
+        self.assertNotIn('moved out', vramcount.report(self.res))
+
     def test_report(self):
         text = vramcount.report(self.res)
         self.assertIn('VramCount phase 1 at 09:01:00.000: 4 s', text)
