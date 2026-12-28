@@ -33,6 +33,8 @@ static class ScreenTests
                 (144, ScreenFpsLimitMode.Preserve, null), (144, ScreenFpsLimitMode.MatchMonitor, 144), (144, ScreenFpsLimitMode.BelowMonitor, 141), (144, ScreenFpsLimitMode.Custom, 75),
                 (480, ScreenFpsLimitMode.MatchMonitor, 300), (30, ScreenFpsLimitMode.BelowMonitor, 30), (null, ScreenFpsLimitMode.MatchMonitor, null), (null, ScreenFpsLimitMode.BelowMonitor, null), (null, ScreenFpsLimitMode.Custom, 75),
             }) require(Cap(hz, mode) == expected, $"{hz} Hz, {mode}: {Cap(hz, mode)}");
+            double? Shared(double hz, int factor, ScreenFrameGenOutput output = ScreenFrameGenOutput.Nvidia) { double? cap = null; WithMonitor(hz, _ => cap = ScreenPacing.RequestedCap(Screen with { ScreenFpsLimit = ScreenFpsLimitMode.BelowMonitor, ScreenFrameGen = true, ScreenFrameGenFactor = factor, ScreenFrameGenOutput = output })); return cap; }
+            require(Shared(144, 2) == 70.5 && Shared(165, 3) == 54 && Shared(144, 4, ScreenFrameGenOutput.FidelityFx) == 70.5 && Shared(60, 2) == 30, "with generated frames DCS renders its share of the limit");
             WithMonitor(144, _ => require(ScreenPacing.RequestedCap(new VrProfile { ScreenFpsLimit = ScreenFpsLimitMode.MatchMonitor }) is null, "never in VR"));
         });
         test("Screen: limit and VSync are written at launch, follow a new refresh rate and go back to the pilot's own with Back to stock DCS", () => WithMonitor(144, monitor =>

@@ -140,6 +140,10 @@ static partial class SettingsMatrixTests
         nameof(VrProfile.PeripheryDlssPreset) => p with { PeripheryDlssPreset = p.PeripheryDlssPreset == PeripheryDlssPreset.M ? PeripheryDlssPreset.E : PeripheryDlssPreset.M },
         nameof(VrProfile.HeadsetRefreshHz) => p with { HeadsetRefreshHz = p.HeadsetRefreshHz == 72 ? 90 : 72 },
         nameof(VrProfile.NeuralFocusArea) => p with { NeuralFocusArea = p.NeuralFocusArea == 80 ? 70 : 80 },
+        // Another folder with the same engine installs the same files and any other is refused; 3× and 4× are refused on
+        // some of these PCs' cards. ScreenEngineTests has both.
+        nameof(VrProfile.ScreenEngineDirectory) or nameof(VrProfile.ScreenFrameGenFactor) => null,
+        nameof(VrProfile.NeuralMonitorArea) => p with { NeuralMonitorArea = p.NeuralMonitorArea == 80 ? 70 : 80 },
         nameof(VrProfile.EngineRecordersEmulatedLists) => p with { EngineRecordersEmulatedLists = !(p.EngineRecordersEmulatedLists ?? false) },
         // Recommended is often as fine as the focus area: a size of its own always differs.
         nameof(VrProfile.HeadsetPicture) => p with { HeadsetPicture = HeadsetPictureSize.Custom, HeadsetPictureScale = .7 },
@@ -178,10 +182,10 @@ static partial class SettingsMatrixTests
     /// with everything on, and with one of the other sets in turn.</summary>
     static List<Claim>? Claims(string workspace, string root, string neural, string folder, int part = 0, int parts = 1)
     {
-        var list = new List<Claim>();
+        var list = new List<Claim>(); var engine = ScreenEngineTests.Engine(folder);
         for (var r = part; r < ClaimRoutes.Length; r += parts)
             foreach (var (set, change) in ClaimSets.Where((_, i) => i < 2 || i == 2 + r % (ClaimSets.Length - 2)))
-                list.Add(new(ClaimRoutes[r].Name, set, ProfileValidation.ResolveFeatures(ClaimRoutes[r].Apply(change(new VrProfile { Id = "claims", NeuralRuntimePath = neural, RefreshFromHeadset = false }))), []));
+                list.Add(new(ClaimRoutes[r].Name, set, ProfileValidation.ResolveFeatures(ClaimRoutes[r].Apply(change(new VrProfile { Id = "claims", NeuralRuntimePath = neural, ScreenEngineDirectory = engine, RefreshFromHeadset = false }))), []));
         var state = new { gpu = new { nvidiaRtx = true, vramGb = 24 }, savedRuntime = new { version = "310.9.0.0" }, inventory = new { dcsSettings = new Dictionary<string, string> { ["graphics.Upscaling"] = "DLSS", ["difficulty.geffect"] = "none" } } };
         return Page(workspace, Path.Combine(root, folder, "page"), list.Select(c => c.P).ToArray(), state) is { } pages ? [.. list.Select((c, i) => c with { Page = pages[i] })] : null;
     }

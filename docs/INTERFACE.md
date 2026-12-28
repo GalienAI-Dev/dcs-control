@@ -46,7 +46,7 @@ The rail has thirteen pages; one with several features has a tab for each. The i
 | Page | Tabs |
 |---|---|
 | **Home** (`home`) | features with their switch, how each is set and whether it ran last flight; what turned itself off; the last flight in one line |
-| **Screen** (`screen`) | only with Optimizations only: the monitor's refresh rate and DCS's limit, Monitor frame limit, VSync, what works on a monitor with its key in flight. No Ctrl number, so the other pages keep theirs |
+| **Screen** (`screen`) | only with Optimizations only: the monitor's refresh rate and DCS's limit, Monitor frame limit, VSync, what works on a monitor with its key in flight; a second tab, Screen frame generation (`screenfg`). No Ctrl number, so the other pages keep theirs |
 | **Performance** (`performance`) | Engine Optimizations (`engine`, with its status and test suite), CPU Boost (`boost`, with At launch on this PC), Flight helpers (`helpers`) |
 | **Picture** (`picture`) | Quad Views (`quad`, with Periphery stability), Frame generation (`framegen`, with Generated picture and DCS frame limit), Fast head-turn compensation (`edges`), DLSS (`dlss`), DLSS 5 (`dlss5`), Foveated Super Resolution (`fsr`) |
 | **Color and vision** (`vision`) | Color (`color`), Light fixes (`lights`), Night vision and glare (`night`), G vision (`gvision`), Eye-focus blur (`dof`) |

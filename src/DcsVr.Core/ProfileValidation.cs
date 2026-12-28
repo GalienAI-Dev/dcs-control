@@ -37,7 +37,7 @@ public static class ProfileValidation
     {
         // Optimizations only keeps the VR settings for the next VR flight; VrProfile.ForLaunch is what runs.
         if (profile.FoveatedDlss && profile.QuadViews != QuadProvider.None) profile = profile with { FoveatedDlss = false };
-        if (profile.QuadViews == QuadProvider.PimaxNative && (profile.Runtime != RuntimeKind.Pimax || profile.UsesCheeky))
+        if (profile.QuadViews == QuadProvider.PimaxNative && (profile.Runtime != RuntimeKind.Pimax || profile.WantsCheeky))
             profile = profile with { QuadViews = QuadProvider.QuadViewsFoveated };
         // Virtual Desktop has no Pimax Play: its route always uses the profile's own focus values, and on a Quest 3 (no eye
         // tracking) a fixed focus. A Quest Pro keeps the focus movement chosen.
@@ -47,7 +47,7 @@ public static class ProfileValidation
         if (profile.QuestPro && (profile.Runtime != RuntimeKind.VirtualDesktop || profile.MetaLink)) profile = profile with { QuestPro = false };
         if (profile.HeadsetWithoutGaze && profile.Gaze != GazeMode.Fixed) profile = profile with { Gaze = GazeMode.Fixed };
         if (!profile.OnPimaxHeadset && profile.FoveaSource != FoveaSource.Profile) profile = profile with { FoveaSource = FoveaSource.Profile };
-        return profile with { QuadFocusAdapter = profile.UsesCheeky && profile.QuadViews == QuadProvider.QuadViewsFoveated };
+        return profile with { QuadFocusAdapter = profile.WantsCheeky && profile.QuadViews == QuadProvider.QuadViewsFoveated };
     }
 
     /// <summary>options.lua inside Saved Games\DCS*\Config, the only place DCS reads it from.</summary>
@@ -128,6 +128,7 @@ public static class ProfileValidation
         if (!Enum.IsDefined(profile.NeuralDepth)) Error("neural-depth", "Select game, normal, or reversed depth.");
         if (!VrProfile.FocusDlssPresets.Contains(profile.FocusDlssPreset)) Error("focus-preset", "Select DCS's own preset or E, K, L or M for the focus DLSS preset.");
         if (!VrProfile.NeuralAreas.Contains(profile.NeuralFocusArea)) Error("neural-area", "DLSS 5 area must be the whole focus area or its central 90%, 80%, 70% or 50%.");
+        if (!VrProfile.NeuralAreas.Contains(profile.NeuralMonitorArea)) Error("neural-monitor-area", "DLSS 5 area on the monitor must be the whole picture or its central 90%, 80%, 70% or 50%.");
         // Optical flow's settings are NVIDIA frame generation's only: with FidelityFX or Off their fold is hidden and the
         // written scale is the default (ConfigurationWriters.Ofxr).
         if (profile.FrameGen == FrameGeneration.Nvidia)
@@ -491,6 +492,7 @@ public static class ProfileValidation
             if (profile.FrameGen == FrameGeneration.Nvidia)
                 Error("framegen-gpu", $"NVIDIA optical-flow frame generation needs an NVIDIA RTX graphics card; this PC has {GpuInfo.Names}. Choose FidelityFX under Frame generation: it runs on any graphics card.");
         }
+        issues.AddRange(ScreenEngine.Issues(profile, checkRuntimeIdentity));
         // NVIDIA's Threaded optimization is not checked here: Off did not remove the driver's command lists in a live test
         // (RTX 5090, driver 32.0.16.2114: the module logged DriverCommandLists=1). The diagnostic package still records it.
         // MFAA On makes the driver give DCS no D3D11 command lists (found by a pilot, GitHub issue #1).
@@ -566,12 +568,12 @@ public static class ProfileValidation
     }
 
     /// <summary>DCS runs DLSS: options.lua's graphics.Upscaling = "DLSS", or graphics.AA = "DLAA" (the same DLSS at full
-    /// size, so the presets and the improvements work on it too), or DLSS 5 / Foveated SR (Launch DCS sets it for them);
+    /// size, so the presets and the improvements work on it too), or DLSS 5 / Foveated SR / the monitor's frame generation (Launch DCS sets it for them);
     /// null when options.lua does not say. The page's dlssOffInDcs (ui/panels.js) follows the same rule.</summary>
     public static bool? DcsUsesDlss(VrProfile profile, InventorySnapshot inventory)
     {
         bool? Is(string key, string value) => inventory.DcsSettings.TryGetValue(key, out var raw) ? raw.Trim().Trim('"', '\'').Trim().Equals(value, StringComparison.OrdinalIgnoreCase) : null;
-        if (profile.UsesCheeky) return true;
+        if (profile.UsesDxgiLoader) return true;
         var upscaling = Is("graphics.Upscaling", "DLSS");
         return upscaling == true || Is("graphics.AA", "DLAA") == true ? true : upscaling;
     }

@@ -13,7 +13,7 @@ namespace DcsVr.Core;
 /// defer-until-submitted patch for Quad Views.</param>
 /// <param name="EngineDirectory">DCS engine optimizations (native/dcsqvcull): DcsQvCull.dll, DcsQvCullPayload.dll and DcsQvCull.lua.</param>
 /// <param name="PupilShiftDll">Pupil shift OpenXR layer (native/pupil_shift): XR_APILAYER_DCSVR_pupil_shift.dll.</param>
-public sealed record ComponentLocations(string? OfxrDirectory, string? CheekyDirectory, string? CheekyLayerDll, string? QuadViewsDirectory = null, string? OfxrLayerDll = null, string? EngineDirectory = null, string? PupilShiftDll = null);
+public sealed record ComponentLocations(string? OfxrDirectory, string? CheekyDirectory, string? CheekyLayerDll, string? QuadViewsDirectory = null, string? OfxrLayerDll = null, string? EngineDirectory = null, string? PupilShiftDll = null, ScreenEngine.Found? ScreenEngine = null);
 
 public sealed class DeploymentPlanner(ComponentLocations components)
 {
@@ -137,6 +137,8 @@ public sealed class DeploymentPlanner(ComponentLocations components)
         }
         // Optimizations only leaves DCS's VR setting as the user has it (another headset, or the monitor).
         if (!profile.Desktop) Require("VR.enable", true);
+        // Generated frames go to the monitor's swap chain: with VR on DCS would draw for a headset instead.
+        else if (profile.UsesScreenEngine && current.Get("VR", "enable") is not null) Require("VR.enable", false);
         // DCS asks for quad views only with this option on. Stereo Cheeky needs it off, and so does any VR profile with Quad
         // Views off that loads a layer of ours without the pilot's own Quad Views (OwnQuadViewsOff): the page promises normal
         // stereo there, and with the option on the Pimax runtime would still give DCS its own quad views. With none of our
@@ -146,8 +148,8 @@ public sealed class DeploymentPlanner(ComponentLocations components)
         if (profile.QuadViews != QuadProvider.None || VectorXr.RunsQuadViews(profile, inventory)) Require("VR.openxr_quadView", true);
         else if ((profile.UsesCheeky && !profile.Desktop || OwnQuadViewsOff(profile, inventory, perceptionPresent))
                  && current.Get("VR", "openxr_quadView") is not null) Require("VR.openxr_quadView", false);
-        // Cheeky and DLSS 5 work on DCS's DLSS Super Resolution.
-        if (profile.UsesCheeky) Require("graphics.Upscaling", "DLSS");
+        // Cheeky, DLSS 5 and the monitor's frame generation work on DCS's DLSS Super Resolution.
+        if (profile.UsesDxgiLoader) Require("graphics.Upscaling", "DLSS");
         // On a monitor DCS keeps the user's own frame cap and vertical sync, unless the Screen page sets them.
         if (ScreenPacing.RequestedCap(profile) is { } screenCap) optionChanges["graphics.maxFPS"] = screenCap;
         if (profile.Desktop && profile.ScreenDisableVSync) optionChanges["graphics.sync"] = false;
@@ -234,39 +236,9 @@ public sealed class DeploymentPlanner(ComponentLocations components)
                 layerNames.Add("XR_APILAYER_CHEEKY_foveated_dlss");
                 environment["CHEEKY_OPENXR_LAYER_DISABLE"] = "1";
             }
-            if (profile.NeuralRendering)
-            {
-                var neural = Path.GetFullPath(profile.NeuralRuntimePath!);
-                if (!Path.GetFileName(neural).Equals("nvngx_dlssnr.dll", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The DLSS 5 runtime must be named nvngx_dlssnr.dll.");
-                // Moved or deleted since it was chosen (and no saved copy to fall back on): refused like a missing component.
-                if (!File.Exists(neural)) throw new InvalidDataException("The DLSS 5 runtime file is gone (" + neural + "). Select nvngx_dlssnr.dll again under DLSS 5.");
-                // Live mode never writes the runtime: the saved copy (checked against its record's length when it was read,
-                // SavedRuntime.Read) is planned with its recorded hash, without reading its 266 MB; a file of the pilot's own
-                // with its hash only (no private copy, no signature pass). Launch verifies either before writing it.
-                if (live)
-                {
-                    Add(PathPolicy.UnderRoot(bin, "CheekyFoveatedDLSS/nvngx_dlssnr.dll"), neuralSha256 is not null
-                        ? FileContent.Verified(neural, neuralSha256, neuralLength ?? new FileInfo(neural).Length)
-                        : FileContent.FromFile(neural), "User-supplied DLSS 5 runtime");
-                }
-                else
-                {
-                    // The app's saved copy must still be the file that was verified and recorded when it was saved.
-                    if (neuralSha256 is not null && Hashing.FileSha256Cached(neural) != neuralSha256)
-                        throw new InvalidDataException("The saved copy of the DLSS 5 runtime changed since it was saved. Select nvngx_dlssnr.dll again.");
-                    // Signature, architecture and version are checked on a private copy of the bytes read, once per content
-                    // (NativeBinary.VerifyNeuralRuntimeFile): a plan of a file whose cached hash already passed reads nothing,
-                    // so a Live edit no longer reads the 254 MB. The plan entry carries the verified hash, and Apply writes
-                    // only bytes it reads and hashes to that again: the selected file cannot be swapped between the checks and
-                    // the deployment. A file the user chose (the saved copy or the path in the profile) may be NVIDIA's
-                    // runtime patched for RTX 20, 30 and 40 cards; Detect only ever picks validly signed files.
-                    var verified = NativeBinary.VerifyNeuralRuntimeFile(neural, allowModified: true);
-                    if (neuralSha256 is not null && verified.Sha256 != neuralSha256)
-                        throw new InvalidDataException("The saved copy of the DLSS 5 runtime changed since it was saved. Select nvngx_dlssnr.dll again.");
-                    Add(PathPolicy.UnderRoot(bin, "CheekyFoveatedDLSS/nvngx_dlssnr.dll"), verified, "User-supplied DLSS 5 runtime");
-                }
-            }
+            if (profile.NeuralRendering) AddNeuralRuntime("CheekyFoveatedDLSS/" + NeuralRuntimeStore.FileName);
         }
+        if (profile.UsesScreenEngine) AddScreenEngine(components.ScreenEngine ?? throw new InvalidDataException("The frame generation engine is unavailable."));
 
         // DCS engine optimizations: a Lua hook in Saved Games loads the module; nothing in the DCS install changes. The
         // loader and the hook are locked while DCS runs, like every file Apply writes (it refuses while DCS is open).
@@ -511,6 +483,61 @@ public sealed class DeploymentPlanner(ComponentLocations components)
         FileContent Comp(string path) => live && File.Exists(path + ".sha256")
             ? FileContent.Verified(path, File.ReadAllText(path + ".sha256").Trim().ToLowerInvariant(), new FileInfo(path).Length)
             : Component(path);
+        // The pilot's DLSS 5 runtime, checked, as <relative> in DCS's bin folder.
+        void AddNeuralRuntime(string relative)
+        {
+            var neural = Path.GetFullPath(profile.NeuralRuntimePath!);
+            if (!Path.GetFileName(neural).Equals("nvngx_dlssnr.dll", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The DLSS 5 runtime must be named nvngx_dlssnr.dll.");
+            // Moved or deleted since it was chosen (and no saved copy to fall back on): refused like a missing component.
+            if (!File.Exists(neural)) throw new InvalidDataException("The DLSS 5 runtime file is gone (" + neural + "). Select nvngx_dlssnr.dll again under DLSS 5.");
+            // Live mode never writes the runtime: the saved copy (checked against its record's length when it was read,
+            // SavedRuntime.Read) is planned with its recorded hash, without reading its 266 MB; a file of the pilot's own
+            // with its hash only (no private copy, no signature pass). Launch verifies either before writing it.
+            if (live)
+            {
+                Add(PathPolicy.UnderRoot(bin, relative), neuralSha256 is not null
+                    ? FileContent.Verified(neural, neuralSha256, neuralLength ?? new FileInfo(neural).Length)
+                    : FileContent.FromFile(neural), "User-supplied DLSS 5 runtime");
+            }
+            else
+            {
+                // The app's saved copy must still be the file that was verified and recorded when it was saved.
+                if (neuralSha256 is not null && Hashing.FileSha256Cached(neural) != neuralSha256)
+                    throw new InvalidDataException("The saved copy of the DLSS 5 runtime changed since it was saved. Select nvngx_dlssnr.dll again.");
+                // Signature, architecture and version are checked on a private copy of the bytes read, once per content
+                // (NativeBinary.VerifyNeuralRuntimeFile): a plan of a file whose cached hash already passed reads nothing,
+                // so a Live edit no longer reads the 254 MB. The plan entry carries the verified hash, and Apply writes
+                // only bytes it reads and hashes to that again: the selected file cannot be swapped between the checks and
+                // the deployment. A file the user chose (the saved copy or the path in the profile) may be NVIDIA's
+                // runtime patched for RTX 20, 30 and 40 cards; Detect only ever picks validly signed files.
+                var verified = NativeBinary.VerifyNeuralRuntimeFile(neural, allowModified: true);
+                if (neuralSha256 is not null && verified.Sha256 != neuralSha256)
+                    throw new InvalidDataException("The saved copy of the DLSS 5 runtime changed since it was saved. Select nvngx_dlssnr.dll again.");
+                Add(PathPolicy.UnderRoot(bin, relative), verified, "User-supplied DLSS 5 runtime");
+            }
+        }
+        // The monitor's frame generation engine: its files as its list names them, its settings with this profile's values.
+        void AddScreenEngine(ScreenEngine.Found engine)
+        {
+            foreach (var file in engine.Files)
+            {
+                var source = PathPolicy.UnderRoot(engine.Directory, file.Path); var target = PathPolicy.UnderRoot(bin, file.Path);
+                if (file.Path == ScreenEngine.IniName)
+                {
+                    var values = ScreenEngine.Values(profile);
+                    Add(target, new UTF8Encoding(false).GetBytes(IniFile.SetValues(File.ReadAllText(source), values)), "Screen frame generation settings", iniValues: values);
+                }
+                else
+                    Add(target, FileContent.Verified(source, file.Sha256, new FileInfo(source).Length), "Screen frame generation engine",
+                        runtimeLogs: file.Path == ScreenEngine.Loader ? [.. new[] { "OptiScaler.log", "OptiScaler_*.log" }.Select(log => Path.Combine(bin, log))] : null);
+            }
+            if (profile.NeuralRendering) AddNeuralRuntime(ScreenEngine.NeuralRuntimePath);
+            if (chainedDxgi is not null)
+                Add(PathPolicy.UnderRoot(bin, ScreenEngine.ChainedName), chainedDxgi, "Your own dxgi.dll (ReShade, an overlay), loaded after the frame generation engine");
+            if (engine.HookDirectory is { } hook)
+                foreach (var name in ScreenEngine.HookFiles)
+                    Add(Path.Combine(scripts, "Hooks", name), FileContent.FromFile(Path.Combine(hook, name), File.ReadAllText(Path.Combine(hook, name + ".sha256"))), "Pauses generated frames while a mission loads");
+        }
         void AddLoader(string source)
         {
             // dxgi.dll is the only loader: the version.dll fallback is flagged by Microsoft Defender and is not distributed.

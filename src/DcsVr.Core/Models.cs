@@ -62,7 +62,7 @@ public enum GVisionMode { Auto, Complement, Full }
 /// skip a range already prefetched within the window ([Prefetch] in DcsQvCull.ini, an engine optimization).</summary>
 public enum PrefetchFix { Off, Observe, Skip }
 
-public sealed record VrProfile
+public sealed partial record VrProfile
 {
     public int SchemaVersion { get; init; } = 1;
     /// <summary>Developer options (0.7): shows the settings that are for working on DCS Control, not for flying:
@@ -96,7 +96,8 @@ public sealed record VrProfile
         : (this with { DeveloperOptions = false, EngineDevPayloadPath = null, EngineDevIniPath = null }).ForPilots();
     /// <summary>A profile file opened with Import in the interface, without the paths DCS loads code from that the file
     /// brought: the OpenXR runtime file (<see cref="RuntimeManifestPath"/>), the DLSS 5 runtime file
-    /// (<see cref="NeuralRuntimePath"/>), the alternative Quad Views provider (<see cref="QuadViewsLayerDirectory"/>) and
+    /// (<see cref="NeuralRuntimePath"/>), the alternative Quad Views provider (<see cref="QuadViewsLayerDirectory"/>), the
+    /// monitor's frame generation engine (<see cref="ScreenEngineDirectory"/>) and
     /// the engine's developer payload (<see cref="EngineDevPayloadPath"/>, which <see cref="ForImport"/> keeps for a
     /// developer). A shared file could otherwise point DCS at a library on a network share or at a file that came with
     /// it. A path stays only when the pilot's <paramref name="current"/> profile already has the same one; the others are
@@ -115,9 +116,10 @@ public sealed record VrProfile
         var runtime = Own(NeuralRuntimePath, current?.NeuralRuntimePath, "DLSS 5 runtime file");
         var layer = Own(QuadViewsLayerDirectory, current?.QuadViewsLayerDirectory, "alternative Quad Views provider");
         var payload = Own(EngineDevPayloadPath, current?.EngineDevPayloadPath, "engine developer payload");
+        var screen = Own(ScreenEngineDirectory, current?.ScreenEngineDirectory, "screen frame generation engine");
         return this with
         {
-            RuntimeManifestPath = manifest, NeuralRuntimePath = runtime, QuadViewsLayerDirectory = layer, EngineDevPayloadPath = payload,
+            RuntimeManifestPath = manifest, NeuralRuntimePath = runtime, QuadViewsLayerDirectory = layer, EngineDevPayloadPath = payload, ScreenEngineDirectory = screen,
             // Developer mode needs its payload: without the file's one it is off until the developer selects theirs.
             EngineDevMode = EngineDevMode && (payload is not null || EngineDevPayloadPath is null),
         };
@@ -344,6 +346,9 @@ public sealed record VrProfile
     /// <see cref="NeuralRendering"/> is kept there for the next VR flight, so a profile saved before this existed never
     /// starts DLSS 5 on the monitor by itself. Written only when on (older versions reject unknown keys).</summary>
     [WrittenWhenChanged] public bool NeuralOnMonitor { get; init; }
+    /// <summary>The share of the picture's width and height DLSS 5 covers with <see cref="NeuralOnMonitor"/>, from the
+    /// centre (<see cref="NeuralAreas"/>): the rest keeps the standard DLSS picture.</summary>
+    [WrittenWhenChanged] public int NeuralMonitorArea { get; init; } = 100;
     /// <summary>DLSS 5 is on for what this profile launches: <see cref="NeuralRendering"/>, or with
     /// <see cref="Desktop"/> <see cref="NeuralOnMonitor"/>.</summary>
     [JsonIgnore] public bool NeuralRuns => Desktop ? NeuralOnMonitor : NeuralRendering;
@@ -1267,8 +1272,11 @@ public sealed record VrProfile
     /// <summary>Foveated Super Resolution actually runs: only in stereo, without Quad Views.</summary>
     public bool UsesFoveatedDlss => FoveatedDlss && QuadViews == QuadProvider.None;
     /// <summary>Cheeky is installed, always in DCS Control's own build (components/cheeky-focus). Up to 0.8.1 Foveated Super
-    /// Resolution alone had the release's host and runtime.</summary>
-    public bool UsesCheeky => UsesFoveatedDlss || NeuralRendering;
+    /// Resolution alone had the release's host and runtime. Never with the monitor's frame generation, whose engine runs
+    /// DLSS 5 itself (<see cref="UsesScreenEngine"/>).</summary>
+    public bool UsesCheeky => WantsCheeky && !UsesScreenEngine;
+    /// <summary>A feature Cheeky runs is chosen, whatever runs it on this flight.</summary>
+    internal bool WantsCheeky => UsesFoveatedDlss || NeuralRendering;
     public bool UsesQuadFocus => UsesCheeky && QuadViews == QuadProvider.QuadViewsFoveated && QuadFocusAdapter;
     /// <summary>Central DLSS 5 area actually written to Cheeky: only with the focus adapter and DLSS 5 on.</summary>
     public bool UsesCentralNeuralArea => UsesQuadFocus && NeuralRendering && NeuralFocusArea < 100;

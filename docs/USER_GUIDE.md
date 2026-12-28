@@ -12,7 +12,7 @@
 - [What the app does](#what-the-app-does)
 - [Requirements](#requirements)
 - [Install](#install), [Updates](#updates) and [DCS versions and notices](#dcs-versions-and-notices)
-- [First run](#first-run): [Read settings from this PC](#read-settings-from-this-pc), [Guided setup](#guided-setup), [The window](#the-window), [Optimizations only](#optimizations-only-any-other-headset-or-no-vr), [Quest 3 through Virtual Desktop](#quest-3-through-virtual-desktop), [Pico 4](#pico-4), [Quest Pro through Virtual Desktop](#quest-pro-through-virtual-desktop), [SteamVR headset](#steamvr-headset), [Meta Quest (Link)](#meta-quest-link)
+- [First run](#first-run): [Read settings from this PC](#read-settings-from-this-pc), [Guided setup](#guided-setup), [The window](#the-window), [Optimizations only](#optimizations-only-any-other-headset-or-no-vr), [Frame generation on a monitor](#frame-generation-on-a-monitor), [Quest 3 through Virtual Desktop](#quest-3-through-virtual-desktop), [Pico 4](#pico-4), [Quest Pro through Virtual Desktop](#quest-pro-through-virtual-desktop), [SteamVR headset](#steamvr-headset), [Meta Quest (Link)](#meta-quest-link)
 - [The pages](#the-pages), in the order of the page list:
   - [Home](#home)
   - Performance: [Engine Optimizations](#engine-optimizations), [CPU Boost](#cpu-boost), [Flight helpers](#flight-helpers)
@@ -198,6 +198,7 @@ A headset with a runtime of its own (Varjo, Windows Mixed Reality; for a Pico se
 - **Free video memory** under Flight helpers;
 - **DLSS improvements**, when DCS upscales with DLSS;
 - **DLSS 5**, off until you turn it on here (see [DLSS 5](#dlss-5));
+- **Screen frame generation**, off until you turn it on ([below](#frame-generation-on-a-monitor));
 - **Color**, **Night vision and glare** and **G vision** under Color and vision, on the monitor too;
 - **3D headphone audio**.
 
@@ -206,7 +207,23 @@ The **Screen** page is for DCS on a monitor. It lists what works there, with the
 - **Monitor frame limit**: **Match monitor** sets DCS's limit to the refresh rate of your main monitor, **Just below** to 3 FPS less (for G-SYNC and FreeSync), **Custom** to your own value.
 - **Turn off VSync on the monitor**: less delay, but the picture can tear.
 
-Both are off at first: until you choose one, the app does not touch DCS's frame limit or vertical sync, and never its VR options. If you fly in VR with this choice, leave them as they are. Choosing your headset again brings your VR features back as they were.
+Both are off at first: until you choose one, the app does not touch DCS's frame limit or vertical sync. It never touches DCS's VR options, except with Screen frame generation, which needs VR off. If you fly in VR with this choice, leave them all as they are. Choosing your headset again brings your VR features back as they were.
+
+### Frame generation on a monitor
+
+The **Screen frame generation** tab of the Screen page adds generated frames between those of DCS. **Experimental**: not flown yet. The frame generation for headsets cannot run on a monitor, so this one uses another engine, OptiScaler in the version LDNKS094 made for DCS. It holds files of NVIDIA and AMD, so it is not in DCS Control and you download it yourself.
+
+1. Get the portable ZIP of the expanded version from [LDNKS094's DCS Control](https://github.com/LDNKS094/dcs-control/releases) and unpack it to a folder that stays. Do not start or install that program.
+2. Choose **Optimizations only**, turn on **Screen frame generation** and select that folder under **Engine folder**. The app checks each file of the engine against the list that comes with it.
+3. If another program that works on DLSS is in DCS, such as OptiShade or your own OptiScaler, uninstall it from DCS first. Two of them do not run together.
+
+- **Frame generation method**: **NVIDIA** needs an RTX 40 or 50 card. **FidelityFX** runs on any RTX card.
+- **Frames shown**: 2×, or 3× and 4× on an RTX 50.
+- **Sharp HUD on a monitor**: leaves the HUD out of the generated part of the picture. For the best result also add `HUD_MFD_after_DLSS = true` to `Saved Games\DCS\Config\autoexec.cfg`; the app never edits that file. Turn it off if DCS flickers or crashes.
+- **Monitor frame limit** is about the frames you see: at 2×, DCS renders half of them.
+- **DLSS 5** then runs in the same engine. Its key in flight must be one without Ctrl, Alt or Shift, and **Text correction** and **Match brightness** do nothing.
+
+Launch DCS turns VR off and Upscaling to DLSS in DCS while it is on. Turning it off, or Back to stock DCS, removes the engine and restores both. It needs video memory: with 12 GB or less, try it without DLSS 5 first.
 
 ### Quest 3 through Virtual Desktop
 
@@ -483,7 +500,7 @@ The presets need the bundled Quad Views. Another letter chosen in flight applies
 
 NVIDIA's neural rendering of light and materials. With Quad Views it works on the focus area; DCS's own DLSS keeps running as usual.
 
-**On a monitor**, with [Optimizations only](#optimizations-only-any-other-headset-or-no-vr), DLSS 5 works on the whole picture and has a switch of its own, off by default: the one of your VR profile does not turn it on there. Launch DCS sets Upscaling to DLSS in DCS while it is on; Back to stock DCS puts your setting back. **Experimental**: not flown on a monitor yet.
+**On a monitor**, with [Optimizations only](#optimizations-only-any-other-headset-or-no-vr), DLSS 5 has a switch of its own, off by default: the one of your VR profile does not turn it on there. It works on the whole picture, or with **DLSS 5 area on the monitor** on its central 90, 80, 70 or 50%, which takes less GPU time; the edges then keep standard DLSS. Launch DCS sets Upscaling to DLSS in DCS while it is on; Back to stock DCS puts your setting back. **Experimental**: not flown on a monitor yet.
 
 **The DLSS 5 file: bring your own.** You need NVIDIA's `nvngx_dlssnr.dll`, version **310.8** or **310.9**. It is not included, NVIDIA does not offer it for download on its own, and DCS Control cannot provide it or point you to one. It is not `nvngx_dlss.dll`, the DLSS file games ship. While it is missing, the page shows its name with **Copy**, to search the web for it. Choose it once with **Browse**, or let **Read settings from this PC** find it: the app checks it and keeps a copy for all presets. A file that does not fit is refused with the reason.
 
@@ -727,7 +744,7 @@ While DCS runs, settings marked **Live** change within about a second. **Change 
 
 ### Can I use DCS Control without VR?
 
-Yes. Choose **Optimizations only** in the headset menu. Engine Optimizations, CPU Boost, Free video memory, DLSS improvements, DLSS 5 and 3D headphone audio work on a monitor. This choice does not switch VR off in DCS. To fly on the monitor and keep your VR profile, use **Launch in 2D**.
+Yes. Choose **Optimizations only** in the headset menu. Engine Optimizations, CPU Boost, Free video memory, DLSS improvements, DLSS 5, Color and G vision and 3D headphone audio work on a monitor, and [frame generation](#frame-generation-on-a-monitor) with an engine you download. This choice does not switch VR off in DCS. To fly on the monitor and keep your VR profile, use **Launch in 2D**.
 
 ### Which headsets work?
 

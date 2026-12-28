@@ -232,7 +232,7 @@ function featureSummary(key, p) {
   }
   if (key === 'dlss') {
     if (!nr(p)) return !p.desktop && foveatedSr(p) ? 'Foveated Super Resolution on · DLSS 5 off' : usesAnyDlssImprovement(p) ? 'DLSS 5 off · DLSS improvements on' : 'Original image';
-    const area = p.desktop ? 'Whole picture' : p.quadFocusAdapter ? (p.neuralFocusArea < 100 ? `Central ${p.neuralFocusArea}% of the focus area` : 'Whole focus area') : 'Whole view';
+    const area = p.desktop ? (p.neuralMonitorArea < 100 ? `Central ${p.neuralMonitorArea}% of the picture` : 'Whole picture') : p.quadFocusAdapter ? (p.neuralFocusArea < 100 ? `Central ${p.neuralFocusArea}% of the focus area` : 'Whole focus area') : 'Whole view';
     // A missing runtime file is the note under it.
     return [area, p.neuralStyle, !p.desktop && foveatedSr(p) ? 'Foveated Super Resolution' : null].filter(Boolean).join(' · ');
   }

@@ -75,6 +75,7 @@ function showHotkey(f, message, kind) {
   const joy = parseJoy(f.input.value), k = parseKey(f.input.value), note = $('keynote-'+f.path), fallback = parseKey(HOTKEYS[f.path].fallback), reset = $('default-'+f.path);
   // Default shows only while the key differs from its default (an earlier version's spelling of the same key does not).
   if (reset) { reset.hidden = (!k && !joy) || (k && keyCode(k) === keyCode(fallback)) || f.input.classList.contains('capturing'); reset.disabled = f.input.disabled; reset.title = 'Back to '+keyLabel(fallback); }
+  if (!message && f.path === 'neuralToggleKey' && usesScreenEngine(profile) && nr(profile) && k?.[0] && k[1]) { message = 'With Screen frame generation, choose a key without Ctrl, Alt or Shift.'; kind = 'warn'; }
   if (!message && isDcsDefault(k)) { message = `DCS also uses ${keyLabel(k)} by default.`; kind = 'warn'; }
   const both = !message && HOTKEYS[f.path].others.find(o => HOTKEYS[o].used(profile) && altGrWorksBoth(k, parseKey(profile[o] ?? HOTKEYS[o].fallback)));
   if (both) { message = `${keyLabel([k[0],k[1] & 6]).replace('Alt','AltGr')} works the ${HOTKEYS[both].name} key too.`; kind = 'warn'; }
@@ -177,6 +178,10 @@ const helmetSymbolsAvailable = p => !p.desktop && p.frameGen !== 'Off' && (p.fra
 const usesAdaptiveCadence = p => Boolean(p.frameGen !== 'Off' && !p.desktop && p.frameGenAdaptiveCadence && p.frameGenFactor === 0);
 /** Generated frames Native (VrProfile.StartsNative): set up but paused until switched in flight. */
 const startsNative = p => Boolean(p.frameGen !== 'Off' && !p.desktop && p.frameGenFactor === 1);
+/** Frame generation on a monitor runs (VrProfile.UsesScreenEngine). */
+const usesScreenEngine = p => Boolean(p.desktop && p.screenFrameGen);
+/** Frames shown for each one DCS renders on a monitor (VrProfile.ScreenFramesPerRendered). */
+const screenFrames = p => !usesScreenEngine(p) ? 1 : p.screenFrameGenOutput === 'FidelityFx' ? 2 : p.screenFrameGenFactor;
 /** The refresh rate divided by this is what DCS should render (FramePacing.CapDivider). */
 const capDivider = p => usesAdaptiveCadence(p) || startsNative(p) ? 1 : p.frameGen === 'Off' ? 1 : p.frameGenFactor === 3 ? 3 : 2;
 /** The frame generation key works in this flight (VrProfile.UsesFrameGenModeKey); Match refresh then writes the full
@@ -283,8 +288,9 @@ function buildFields() {
   field('neuralRuntimePath', 'path', null, nr);
   $('setting-neuralRuntimePath').append($('runtimeSearch'), $('savedRuntime'));
   field('neuralModel', 'select', null, nr, '', p => !neuralModels(p));
-  field('keepOtherDxgi', 'toggle', null, p => Boolean(nr(p) || !p.desktop && p.foveatedDlss));
+  field('keepOtherDxgi', 'toggle', null, p => Boolean(nr(p) || !p.desktop && p.foveatedDlss || usesScreenEngine(p)));
   field('neuralFocusArea', 'select', null, p => nr(p) && p.quadViews === 'QuadViewsFoveated' && p.quadFocusAdapter, '', p => p.desktop);
+  field('neuralMonitorArea', 'select', null, nr, '', p => !p.desktop);
   field('neuralWorkingScale', 'number', [.1,1,.01], nr, 'ratio');
   field('neuralIntensity', 'number', [0,1,.01], nr, 'ratio');
   field('neuralStyle', 'select', null, nr);
@@ -343,6 +349,12 @@ function buildFields() {
   // the profile file only (ConfigurationWriters.Ofxr writes pipelined_deep_hold only with frameGenDeepPipeline).
   // frameGenLeaderLeadFixed (OFXR leader_lead_fixed, patch 0133) has no control either: off until a flight shows a gain.
   // frameGenHelmetSymbologyOff (GitHub #64) neither: the helmet symbology layer off, for a live A/B of its cost.
+  // On a monitor OFXR has nothing to work on: another engine, with a card of its own (C# ScreenEngine).
+  field('screenFrameGen', 'toggle');
+  field('screenEngineDirectory', 'path', null, usesScreenEngine);
+  field('screenFrameGenOutput', 'select', null, usesScreenEngine);
+  field('screenFrameGenFactor', 'select', null, p => usesScreenEngine(p) && p.screenFrameGenOutput !== 'FidelityFx');
+  field('screenFrameGenSharpHud', 'toggle', null, usesScreenEngine);
   // The custom limit right under the select that enables it; the refresh rate source before the value it replaces.
   field('fpsLimit', 'select');
   field('renderedFpsCap', 'number', [30,300,.5], p => p.fpsLimit === 'Custom', 'FPS');
@@ -540,6 +552,10 @@ function buildFields() {
   // The Color mode key beeps too, with Engine Optimizations off.
   { const f = fields.find(x => x.path === 'engineBeeps'), withEngine = f.condition; f.condition = p => withEngine(p) || Boolean(parseKey(p.colorModeKey ?? HOTKEYS.colorModeKey.fallback)?.[0]); }
   placeFields();
+  // The monitor's frame generation engine runs DLSS 5 itself and has nothing like these (C# ScreenEngine.Values).
+  const notInEngine = ['neuralUiCorrection','neuralBrightnessMatch','neuralMotionScaleX','neuralMotionScaleY'];
+  fields.filter(f => notInEngine.includes(f.path)).forEach(f => { const can = f.condition, why = f.why; f.condition = p => !usesScreenEngine(p) && (!can || can(p));
+    f.why = p => usesScreenEngine(p) ? ['Not with Screen frame generation.','screenFrameGen'] : why ? why(p) : on(nrPath(p)); });
   // Why a greyed-out setting waits: [text, the setting to open]. The first rule that fits a field stays.
   const because = (test,why) => fields.filter(test).forEach(f => { if (!f.why) f.why = why; }), at = (...paths) => f => paths.includes(f.path);
   const on = path => [`Turn on ${nameOf(path)} first.`, path], fgOff = p => p.frameGen === 'Off', NEEDS_VR = 'In VR only.';
@@ -574,6 +590,8 @@ function buildFields() {
   because(f => f.condition === flow || f.condition === nvidia,p => fgOff(p) ? on('frameGen') : ['NVIDIA frame generation only.','frameGen']);
   because(at('frameGenFoveated'),foveatedWhy);
   because(at('frameGenTripleDepthKeep'),p => fgOff(p) ? on('frameGen') : p.runtime === 'SboysSteamVr' ? 'Not through SteamVR.' : p.frameGenFactor !== 3 ? ['Set Generated frames to 3× first.','frameGenFactor'] : on('frameGenDeepPipeline'));
+  because(at('screenFrameGenFactor'),p => usesScreenEngine(p) ? ['FidelityFX shows 2× only.','screenFrameGenOutput'] : on('screenFrameGen'));
+  because(f => f.condition === usesScreenEngine,on('screenFrameGen'));
   because(f => ['framegen','fgimage'].includes(f.group),on('frameGen'));
   because(at('renderedFpsCap'),['Set Frame limit to Custom first.','fpsLimit']);
   because(at('screenFpsCap'),['Set Monitor frame limit to Custom first.','screenFpsLimit']);

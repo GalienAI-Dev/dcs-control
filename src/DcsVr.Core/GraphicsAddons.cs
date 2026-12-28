@@ -15,9 +15,9 @@ public static class GraphicsAddons
 {
     public const string ReShade = "ReShade";
 
-    /// <summary>The DLL names a graphics proxy takes in a game folder. dxgi2.dll is the pilot's own dxgi.dll that the
-    /// DLSS 5 loader chains.</summary>
-    private static readonly string[] ProxyNames = ["dxgi.dll", "dxgi2.dll", "d3d11.dll"];
+    /// <summary>The DLL names a graphics proxy takes in a game folder. dxgi2.dll and
+    /// dxgi-original.dll are the pilot's own dxgi.dll that the DLSS 5 loader or the monitor's frame generation chains.</summary>
+    private static readonly string[] ProxyNames = ["dxgi.dll", "dxgi2.dll", ScreenEngine.ChainedName, "d3d11.dll"];
     /// <summary>Files only ReShade leaves (its config, log, shader folder, its own DLL and its add-ons).</summary>
     private static readonly string[] ReShadeFiles = ["ReShade.ini", "ReShade.log", "ReShade64.dll", "ReShadePreset.ini"];
 
@@ -32,8 +32,8 @@ public static class GraphicsAddons
         foreach (var dll in ProxyNames)
         {
             var path = Path.Combine(bin, dll);
-            // dxgi2.dll is always the pilot's: this app only ever writes their own dxgi.dll there.
-            if (!File.Exists(path) || dll != "dxgi2.dll" && isOurs?.Invoke(path) == true) continue;
+            // The chained names are always the pilot's: this app only ever writes their own dxgi.dll there.
+            if (!File.Exists(path) || dll is not ("dxgi2.dll" or ScreenEngine.ChainedName) && isOurs?.Invoke(path) == true) continue;
             files.Add(dll);
             var (productName, productVersion) = product(path);
             if (productName?.Contains(ReShade, StringComparison.OrdinalIgnoreCase) == true) { reshade = true; version ??= productVersion; }

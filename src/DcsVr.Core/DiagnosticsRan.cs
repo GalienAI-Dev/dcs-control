@@ -354,7 +354,7 @@ public static partial class Diagnostics
                 panelLayer == false, panelLayer switch { true => "Loaded", false => "Not loaded", _ => noLog });
 
         // DLSS 5 / Foveated SR (Cheeky).
-        var cheekyWanted = p is null ? noProfile : p.NeuralRendering ? "DLSS 5" + (p.UsesQuadFocus ? " on the focus area" : "") : p.UsesFoveatedDlss ? "Foveated SR" : "off";
+        var cheekyWanted = p is null ? noProfile : p.UsesScreenEngine ? "off: the monitor's frame generation engine is installed" + (p.NeuralRendering ? " and runs DLSS 5" : "") : p.NeuralRendering ? "DLSS 5" + (p.UsesQuadFocus ? " on the focus area" : "") : p.UsesFoveatedDlss ? "Foveated SR" : "off";
         var cheekyRan = flight?.Dlss5 is { } n ? n.State + (n.Version is { } v ? " " + v : "") + (n.Error is { } err ? ": " + err : "") + (n.Rejected > 0 ? ", some frames skipped" : "") + (n.OnAtExit is { } on ? on ? ", on at exit" : ", off at exit" : "") : "no Cheeky log for this session";
         AddVr("DLSS 5 / Foveated SR (Cheeky)", cheekyWanted, cheekyRan, p?.UsesCheeky == true && flight is not null && flight.Dlss5?.State != "ran",
             flight?.Dlss5 is null ? noLog : cheekyRan.Replace("not-started", "not started", StringComparison.Ordinal),

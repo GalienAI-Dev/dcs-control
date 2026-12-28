@@ -19,7 +19,7 @@ window.UI = (() => {
 
   const sections = [
     {id:'home', name:'Home', tabs:[]},
-    {id:'screen', name:'Screen', tabs:['screen'], noKey:true},
+    {id:'screen', name:'Screen', tabs:['screen','screenfg'], noKey:true},
     {id:'performance', name:'Performance', tabs:['engine','boost','helpers']},
     {id:'picture', name:'Picture', tabs:['quad','framegen','edges','dlss','dlss5','fsr']},
     {id:'vision', name:'Color and vision', tabs:['color','lights','night','gvision','dof']},
@@ -63,12 +63,14 @@ window.UI = (() => {
       main:['frameGenHelmetSymbols','frameGenHudSymbology','smoothCursor'], adv:[], dev:['frameGenSkyOcclusion','frameGenCover','frameGenHudGuard','frameGenEdgeChoice','frameGenMaskBand']},
     limit: {name:'DCS frame limit', line:'Applied at launch. Back to stock DCS restores the original limit.', vr:true,
       main:['fpsLimit','renderedFpsCap','refreshFromHeadset','headsetRefreshHz'], adv:['disableDcsVSync'], dev:[]},
+    screenfg: {name:'Screen frame generation', line:'Adds frames between those of DCS, on a monitor.', get:'Smooth motion when DCS cannot reach the refresh rate of your monitor.', cost:'A little latency, and video memory.', picture:'Slightly softer', needs:'An RTX card and an engine you download yourself.', feature:'screenFrameGen', screen:true,
+      main:['screenFrameGen','screenEngineDirectory','screenFrameGenOutput','screenFrameGenFactor','screenFrameGenSharpHud'], adv:[], dev:[]},
     edges: {name:'Fast head-turn compensation', line:'Reduces the black edges you see when you turn your head quickly.', get:'A fuller view in quick head turns.', cost:'The outer edge can look slightly soft.', picture:'Same, except the outer edge', feature:'headTurnCompensation', vr:true,
       main:['headTurnCompensation'], adv:[], dev:[]},
     dlss: {name:'DLSS', line:'Upscaling presets, and fewer trails in motion.', get:'Far fewer trails behind canopy frames and aircraft.', cost:'About 0.3 ms per frame on an RTX 5090.', picture:'Cleaner', needs:'An RTX card, with DLSS or DLAA on in DCS.', feature:'dlssImprovements',
       main:['dlssImprovements','focusDlssPreset','peripheryDlssPreset'], adv:['dlssEdgeRepair','dlssEdgeRepairLight','dlssLightMotion','dlssEdgeRepairEffects','dlssEdgeRepairGlass','dlssAutoExposure'], dev:[]},
     dlss5: {name:'DLSS 5', line:'NVIDIA neural rendering of light and materials.', get:'A more natural look of light and materials.', cost:'GPU time and about 1.5 GB of video memory.', picture:'Different look', needs:'An RTX card and your own nvngx_dlssnr.dll.', key:'neuralToggleKey', feature:'neuralRendering', monitorFeature:'neuralOnMonitor',
-      main:['neuralRendering','neuralOnMonitor','neuralRuntimePath','neuralModel','neuralFocusArea','neuralWorkingScale','neuralIntensity','neuralStyle'],
+      main:['neuralRendering','neuralOnMonitor','neuralRuntimePath','neuralModel','neuralFocusArea','neuralMonitorArea','neuralWorkingScale','neuralIntensity','neuralStyle'],
       adv:['keepOtherDxgi','quadNeuralEdgeFade','neuralBeforeUpscaling','neuralLocalTone','neuralLocalStructure','neuralSkinStructure','neuralAutomaticMask','neuralUiCorrection','neuralColorStrength','neuralTransferStrength','neuralPaperWhiteScale','neuralBrightnessMatch'],
       dev:['neuralDepth','neuralMotionScaleX','neuralMotionScaleY'], heads:{neuralLocalTone:'Model'}},
     fsr: {name:'Foveated Super Resolution', line:'Lighter DLSS in the periphery, without Quad Views.', get:'More FPS in stereo VR.', cost:'A softer periphery.', picture:'Slightly softer', needs:'Quad Views off.', feature:'foveatedDlss', vr:true,
@@ -218,6 +220,11 @@ window.UI = (() => {
 
     /* ---- Frame generation ---- */
     frameGen: {name:'Frame generation', was:'Method', choices:[['Off','Off','Only DCS’s own frames.'],['Nvidia','NVIDIA','For RTX cards.'],['FidelityFx','FidelityFX','For other graphics cards.']], words:'smooth fps stutter judder reprojection motion smoothing fg'},
+    screenFrameGen: {name:'Screen frame generation', lead:'Not tested in flight yet.', more:'It uses the engine of the DCS Control version made by LDNKS094. The same engine then runs DLSS 5 too, if it is on. Launch DCS turns VR off and DLSS on in DCS. Back to stock DCS restores both.', words:'smooth fps stutter 2d monitor desktop fg dlss 3 4 fsr'},
+    screenEngineDirectory: {name:'Engine folder', lead:'The folder you unpacked the download to.', more:'Download the expanded version from github.com/LDNKS094/dcs-control and unpack it; do not install it. DCS Control checks each file against the list in the download.', words:'optiscaler download'},
+    screenFrameGenOutput: {name:'Frame generation method', choices:[['Nvidia','NVIDIA','For RTX 40 and 50 cards.','Default'],['FidelityFx','FidelityFX','For any RTX card. 2× only.']], words:'dlss fsr amd'},
+    screenFrameGenFactor: {name:'Frames shown', choices:[[2,'2×','One generated frame for each frame of DCS.','Default'],[3,'3×','Two generated frames. RTX 50 only.'],[4,'4×','Three generated frames. RTX 50 only.']], more:'Higher values add latency and make moving edges less clean.', words:'multi frame generation 2x 3x 4x'},
+    screenFrameGenSharpHud: {name:'Sharp HUD on a monitor', lead:'Leaves the HUD out of the generated part of the picture.', more:'It works best with HUD_MFD_after_DLSS = true in autoexec.cfg. Turn it off if DCS flickers or crashes.', words:'symbols smear ghosting mfd text blurry'},
     frameGenFactor: {name:'Generated frames', choices:[[0,'Auto','Switches between 2× and 3×.','Default'],[2,'2×','One generated frame for each frame of DCS.'],[3,'3×','Two generated frames. More latency and smear.'],[1,'Native','None until you switch in flight.']], more:'2× and 3× let DCS render at half or a third of the refresh rate. Native needs the frame limit at the refresh rate, so in flight it only follows a start with Match refresh or no lower limit.', words:'fps 2x 3x latency ghosting smear multiplier'},
     frameGenAdaptiveCadence: {name:'Only when needed', lead:'Pauses while DCS holds the refresh rate.', more:'Needs Auto, or Native until you switch. With the frame limit on Keep, DCS Control sets it to the refresh rate.'},
     frameGenFoveated: {name:'Foveated frame generation', lead:'Generates the focus area and the periphery separately.', more:'A small focus area can save GPU time and video memory; a large one can cost more. The loading screen pauses for a moment.', words:'vram gpu'},
@@ -248,7 +255,7 @@ window.UI = (() => {
     disableDcsVSync: {name:'Turn off VSync', was:'Disable desktop VSync', lead:'The monitor no longer limits DCS.', more:'Headset sync does not change.', needs:[]},
 
     /* ---- Screen ---- */
-    screenFpsLimit: {name:'Monitor frame limit', lead:'Steadier frames, and less heat and noise.', more:'Follows the main monitor in Windows. With a limit in the graphics driver too, the lower one counts.', choices:[['Preserve','Keep','The limit set in DCS.','Default'],['MatchMonitor','Match monitor','The refresh rate of the monitor. For a monitor without G-SYNC or FreeSync.'],['BelowMonitor','Just below','3 FPS under the refresh rate. For G-SYNC and FreeSync.'],['Custom','Custom','The value below.']], words:'fps cap limit hz refresh gsync freesync vrr 2d flat screen'},
+    screenFpsLimit: {name:'Monitor frame limit', lead:'Steadier frames, and less heat and noise.', more:'Follows the main monitor in Windows. With a limit in the graphics driver too, the lower one counts. With Screen frame generation the limit is for the frames shown: DCS renders its share of them.', choices:[['Preserve','Keep','The limit set in DCS.','Default'],['MatchMonitor','Match monitor','The refresh rate of the monitor. For a monitor without G-SYNC or FreeSync.'],['BelowMonitor','Just below','3 FPS under the refresh rate. For G-SYNC and FreeSync.'],['Custom','Custom','The value below.']], words:'fps cap limit hz refresh gsync freesync vrr 2d flat screen'},
     screenFpsCap: {name:'Custom monitor limit', words:'fps cap'},
     screenDisableVSync: {name:'Turn off VSync on the monitor', lead:'Less delay, but the picture can tear.', needs:[], words:'tearing latency sync'},
 
@@ -260,12 +267,13 @@ window.UI = (() => {
 
     /* ---- DLSS 5 ---- */
     neuralRendering: {name:'DLSS 5', lead:'With Quad Views, on the focus area.', words:'neural rendering dlssnr'},
-    neuralOnMonitor: {name:'DLSS 5', lead:'On the whole picture. Kept apart from the VR setting.', words:'neural rendering dlssnr monitor 2d'},
+    neuralOnMonitor: {name:'DLSS 5', lead:'For the monitor. Kept apart from the VR setting.', words:'neural rendering dlssnr monitor 2d'},
     neuralRuntimePath: {name:'DLSS 5 file', was:'Runtime file', lead:'NVIDIA’s nvngx_dlssnr.dll, version 310.8 or 310.9.', more:'This is not nvngx_dlss.dll, the DLSS file games ship. 310.9 is faster, 310.8 is tested longer. Patched files can support RTX 20, 30 and 40 cards. Empty: the saved, verified copy.', words:'nvngx runtime'},
     neuralModel: {name:'Model', choices:[['Faster','Faster','','Default'],['Original','Original','The model of version 310.8.']], words:'310.9 preset'},
     neuralFocusArea: {name:'DLSS 5 area', more:'The rest uses standard DLSS. Times are for both eyes on an RTX 5090 at 1764×2480 per eye and full working scale.', choices:[[100,'Whole focus area','10.8 ms of GPU time.','Default'],[90,'Central 90%','About 9.3 ms of GPU time.'],[80,'Central 80%','7.9 ms of GPU time.'],[70,'Central 70%','6.4 ms of GPU time.'],[50,'Central 50%','4.8 ms of GPU time.']],
       // The choices' times are the Original model's, measured. The faster model's come from them and the bench of both models (MEASUREMENTS #dlss-5-model).
       withFasterModel:{100:'About 6.3 ms of GPU time.', 90:'About 5.4 ms of GPU time.', 80:'About 4.6 ms of GPU time.', 70:'About 3.6 ms of GPU time.', 50:'About 2.7 ms of GPU time.'}},
+    neuralMonitorArea: {name:'DLSS 5 area on the monitor', lead:'A smaller area takes less GPU time.', more:'The area is in the middle of the picture. The edges use standard DLSS. With Screen frame generation they keep a lighter DLSS 5.', choices:[[100,'Whole picture','','Default'],[90,'Central 90%'],[80,'Central 80%'],[70,'Central 70%'],[50,'Central 50%']], words:'edges foveated fps faster'},
     neuralWorkingScale: {name:'Working scale', lead:'Lower values reduce GPU load and detail.'},
     neuralIntensity: {name:'Intensity', lead:'1 is full strength.'},
     neuralStyle: {name:'Style', was:'Model style', choices:[['Standard','Standard','','Default'],['Natural','Natural'],['Cinematic','Cinematic']]},
@@ -444,7 +452,7 @@ window.UI = (() => {
   const groupOf = {};
   for (const [id, g] of Object.entries(groups)) { g.id = id; for (const level of ['main','adv','dev']) g[level].forEach((path, i) => groupOf[path] = {group:id, level, order:i}); }
   /* The section of the user manual about each page, for its ? (the pages of the sections: manual/pages.json). */
-  const manual = {home:'3.1', screen:'5.4', engine:'4.2', boost:'4.5', helpers:'4.7', quad:'5.1', framegen:'5.4', edges:'5.4', dlss:'5.6', dlss5:'5.8', fsr:'5.7', color:'6.1', lights:'6.1', night:'6.2', gvision:'6.3', dof:'6.4',
+  const manual = {home:'3.1', screen:'5.4', screenfg:'5.4', engine:'4.2', boost:'4.5', helpers:'4.7', quad:'5.1', framegen:'5.4', edges:'5.4', dlss:'5.6', dlss5:'5.8', fsr:'5.7', color:'6.1', lights:'6.1', night:'6.2', gvision:'6.3', dof:'6.4',
     far:'6.5', depthboost:'6.5', eyedist:'6.6', pupil:'6.6', audio:'7.1', keys:'8.4', panel:'8.3', live:'8.2', flight:'8.5', presets:'3.3', dcs:'2.7', addons:'2.7', help:'9.2'};
 
   /* The one new feature worth a look of its own: shown once, at the first start after an update, with `bug` (what DCS did wrong, or left out) and the Compare pictures

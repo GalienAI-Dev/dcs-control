@@ -21,8 +21,12 @@ public static class ScreenPacing
         displays.PrimaryDevice() is { } device && displays.Current(device) is { Refresh: > 1 } mode ? mode.Refresh : null;
 
     /// <summary>The limit Launch DCS writes, or null to leave DCS's own: for a VR profile, with Keep, and while the monitor's
-    /// refresh rate cannot be read.</summary>
-    public static double? RequestedCap(VrProfile profile) => !profile.Desktop ? null : profile.ScreenFpsLimit switch
+    /// refresh rate cannot be read. The setting is about the frames shown: with generated frames DCS renders only its share
+    /// of them, and the engine adds the others after DCS's own limit.</summary>
+    public static double? RequestedCap(VrProfile profile) => ShownCap(profile) is not { } shown ? null
+        : profile.ScreenFramesPerRendered is > 1 and var frames ? Math.Clamp(Math.Round(shown / frames, 1), Lowest, Highest) : shown;
+
+    private static double? ShownCap(VrProfile profile) => !profile.Desktop ? null : profile.ScreenFpsLimit switch
     {
         ScreenFpsLimitMode.MatchMonitor => Monitor() is { } hz ? Math.Clamp(hz, Lowest, Highest) : null,
         ScreenFpsLimitMode.BelowMonitor => Monitor() is { } hz ? Math.Clamp(hz - Margin, Lowest, Highest) : null,

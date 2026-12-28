@@ -275,14 +275,15 @@ function renderAddOns() {
   if (list.dataset.html !== html) { list.dataset.html = html; list.innerHTML = html; }
 }
 /** What Launch DCS sets DCS's limit to on a monitor (C# ScreenPacing.RequestedCap); null: DCS keeps its own. */
-const screenCap = (p, hz) => { const at = v => hz > 0 ? Math.min(300, Math.max(30, v)) : null;
-  return !p.desktop ? null : p.screenFpsLimit === 'MatchMonitor' ? at(hz) : p.screenFpsLimit === 'BelowMonitor' ? at(hz - 3) : p.screenFpsLimit === 'Custom' ? p.screenFpsCap : null; };
+const screenCap = (p, hz) => { const held = v => Math.min(300, Math.max(30, v)), at = v => hz > 0 ? held(v) : null, frames = screenFrames(p);
+  const shown = !p.desktop ? null : p.screenFpsLimit === 'MatchMonitor' ? at(hz) : p.screenFpsLimit === 'BelowMonitor' ? at(hz - 3) : p.screenFpsLimit === 'Custom' ? p.screenFpsCap : null;
+  return shown === null || frames === 1 ? shown : held(Math.round(shown / frames * 10) / 10); };
 /** Screen: the numbers, and every feature a monitor has, with its key. */
 function renderScreen() {
   if (!profile.desktop) return;
   const hz = state?.screenHz ?? null, cap = screenCap(profile, hz), own = Number(state?.ownFrameLimit) || null, vsync = dcsSetting('graphics.sync');
   const metrics = [['Main monitor',hz ? hz+' Hz' : 'Unknown',hz ? 'As Windows reports it.' : 'Windows does not report a refresh rate now.'],
-    ['DCS frame limit',(cap ?? own) ? (cap ?? own)+' FPS' : 'Not set',cap !== null ? 'Set in DCS at launch.' : own ? 'Your own limit in DCS.' : 'DCS has no limit set.'],
+    ['DCS frame limit',(cap ?? own) ? (cap ?? own)+' FPS' : 'Not set',cap !== null ? (screenFrames(profile) > 1 ? 'Set in DCS at launch, for the frames it renders itself.' : 'Set in DCS at launch.') : own ? 'Your own limit in DCS.' : 'DCS has no limit set.'],
     ['VSync',profile.screenDisableVSync ? 'Off' : vsync === 'true' ? 'On' : vsync === 'false' ? 'Off' : 'Unknown',profile.screenDisableVSync ? 'Turned off in DCS at launch.' : 'As it is set in DCS.']];
   $('screenMetrics').innerHTML = metrics.map(b => `<div class="budget"><span>${b[0]}</span><b>${b[1]}</b><p>${b[2]}</p></div>`).join('');
   const rows = Object.values(UI.groups).filter(g => g.feature && !groupHidden(g.id, profile)).map(g => `<tr><th scope="row"><button type="button" class="link-button" data-open-group="${g.id}">${escape(g.name)}</button></th><td>${groupOn(g.id, profile) ? '<small class="good">On</small>' : 'Off'}</td><td>${escape(g.get)}</td>`

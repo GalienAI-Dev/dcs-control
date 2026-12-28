@@ -69,7 +69,7 @@ public static partial class ConfigurationWriters
     private static double CheekyRange(double value) => Math.Clamp(value, 0.2, 1);
     // Central DLSS 5 area of each focus view (fraction per axis). Cheeky centres it in the focus view, which Quad Views
     // already centres on the gaze, keeps the game's own DX11 DLSS and feathers the NR edge over NrTransitionWidth.
-    private static double NeuralArea(VrProfile p) => p.UsesCentralNeuralArea ? p.NeuralFocusArea / 100.0 : 1;
+    private static double NeuralArea(VrProfile p) => p.UsesCentralNeuralArea ? p.NeuralFocusArea / 100.0 : WholePicture(p) ? p.NeuralMonitorArea / 100.0 : 1;
     /// <summary>Foveated Super Resolution's periphery preset (PeripheralDlaaPreset), written only while it runs, like
     /// PeripheralDlaa itself (without it the focus covers the whole view and the periphery's picture is never seen): otherwise
     /// the file is as before and Cheeky's own default (E) applies. Stereo only: the periphery scale and the focus preset
@@ -78,7 +78,8 @@ public static partial class ConfigurationWriters
     /// <summary>The model inside the DLSS 5 file (<see cref="VrProfile.NeuralModel"/>), written only for Original.</summary>
     private static string NeuralModelLine(VrProfile p) => p.NeuralModel == NeuralModel.Original ? "\nNrPreset=1" : "";
 
-    /// <summary>DLSS 5 on the whole picture: on a monitor, where there is one view, no eye to align and no gaze to follow.</summary>
+    /// <summary>DLSS 5 on the picture of a monitor, or on its fixed centre (<see cref="VrProfile.NeuralMonitorArea"/>): there is
+    /// one view, no eye to align and no gaze to follow.</summary>
     private static bool WholePicture(VrProfile p) => p.Desktop;
 
     public static string Cheeky(VrProfile p) => $"""
@@ -99,10 +100,10 @@ public static partial class ConfigurationWriters
         GazeHoldMs=400
         TransitionWidth=0.04
         NrEnabled={(p.NeuralRendering ? 1 : 0)}
-        NrFoveated={(p.UsesQuadFocus ? (p.UsesCentralNeuralArea || p.UsesNeuralEdgeFade ? 1 : 0) : WholePicture(p) ? 0 : 1)}
+        NrFoveated={(p.UsesQuadFocus ? (p.UsesCentralNeuralArea || p.UsesNeuralEdgeFade ? 1 : 0) : WholePicture(p) && p.NeuralMonitorArea >= 100 ? 0 : 1)}
         NrUseSrFoveation={(p.UsesQuadFocus || WholePicture(p) ? 0 : 1)}
-        NrWidth={Number(p.UsesQuadFocus ? NeuralArea(p) : WholePicture(p) ? 1 : CheekyRange(p.FoveaWidth))}
-        NrHeight={Number(p.UsesQuadFocus ? NeuralArea(p) : WholePicture(p) ? 1 : CheekyRange(p.FoveaHeight))}
+        NrWidth={Number(p.UsesQuadFocus || WholePicture(p) ? NeuralArea(p) : CheekyRange(p.FoveaWidth))}
+        NrHeight={Number(p.UsesQuadFocus || WholePicture(p) ? NeuralArea(p) : CheekyRange(p.FoveaHeight))}
         NrRoundness={((p.UsesNeuralEdgeFade || p.UsesCentralNeuralArea) && p.QuadRoundFocus ? 1 : 0)}
         CenterPreset={Int(p.UsesQuadFocus ? p.FocusDlssPreset : p.UsesFoveatedDlss ? p.FoveatedDlssCenterPreset : 0)}
         NrTransitionWidth={Number(p.UsesNeuralEdgeFade ? p.NeuralEdgeFeather : VrProfile.NeuralAreaFeather)}

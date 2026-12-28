@@ -32,9 +32,9 @@ internal sealed partial class WebBridge
     {
         EnsureInteractive();
         var target = data.GetProperty("target").GetString();
-        if (target is "quadViewsLayerDirectory")
+        if (target is "quadViewsLayerDirectory" or "screenEngineDirectory")
         {
-            var folder = new OpenFolderDialog { Title = "Select provider folder" };
+            var folder = new OpenFolderDialog { Title = target is "screenEngineDirectory" ? "Select the folder of the unpacked frame generation engine" : "Select provider folder" };
             return Reply(id, new { path = folder.ShowDialog(owner) == true ? folder.FolderName : null });
         }
         // DLSS 5: NVIDIA's DLSS files are listed, not only nvngx_dlssnr.dll, so a folder holding only nvngx_dlss.dll

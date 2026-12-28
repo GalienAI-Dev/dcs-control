@@ -51,7 +51,7 @@ public sealed partial class ControlService
             && (!modeChanges || InstalledComparison.FrameCapHolds(launchDraft, journal, inventory));
         // On a monitor DCS's full screen can run at another refresh rate than the desktop did at launch: with the same choice
         // on the Screen page the limit it started with stays, and holds no other setting back.
-        var sameScreenCap = ScreenPacing.FollowsMonitor(draft) && draft.ScreenFpsLimit == applied.Profile.ScreenFpsLimit;
+        var sameScreenCap = ScreenPacing.FollowsMonitor(draft) && draft.ScreenFpsLimit == applied.Profile.ScreenFpsLimit && draft.ScreenFramesPerRendered == applied.Profile.ScreenFramesPerRendered;
         var ignoreCap = fgMode && modeChanges || sameScreenCap;
         var audioOnLive = !applied.Profile.ForLaunch().UsesCpuOptSoundCull && (launchDraft.Desktop || !launchDraft.BinauralLateHeadTracking)
             && inventory.DcsSettings.TryGetValue("sound.main_layout", out var audioLayout) && Binaural.LayoutValue(audioLayout).Equals(Binaural.StereoLayout, StringComparison.OrdinalIgnoreCase);

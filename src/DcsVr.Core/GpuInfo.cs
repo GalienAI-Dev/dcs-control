@@ -34,6 +34,8 @@ public static partial class GpuInfo
     /// <summary>Every NVIDIA RTX adapter is a GeForce RTX 20, 30 or 40 card (by name; workstation cards and unknown names
     /// never count), where NVIDIA's original DLSS 5 runtime does not run.</summary>
     public static bool OnlyRtx20To40 => Adapters().Where(IsNvidiaRtx).ToList() is { Count: > 0 } rtx && rtx.All(a => Rtx20To40Regex().IsMatch(a.Name));
+    /// <summary>Every NVIDIA RTX adapter is a GeForce RTX 20 or 30, which NVIDIA's frame generation does not support.</summary>
+    public static bool OnlyRtx20Or30 => Adapters().Where(IsNvidiaRtx).ToList() is { Count: > 0 } rtx && rtx.All(a => Rtx20Or30Regex().IsMatch(a.Name));
     /// <summary>The saved DLSS 5 runtime's info line: the patched-copy note above, or for NVIDIA's original file on a PC
     /// whose RTX cards are all RTX 20-40, that DLSS 5 will not apply there (in flight: "ON but not applied").</summary>
     public static string? RuntimeNote(bool modified) => PatchedRuntimeNote(modified)
@@ -59,6 +61,8 @@ public static partial class GpuInfo
     // (Ada generation, like the GeForce RTX 40) and "RTX 4500/6000" are not GeForce RTX 50 or RTX 20-40 cards.
     [GeneratedRegex(@"\bRTX\s*50[1-9]0\b", RegexOptions.IgnoreCase)] private static partial Regex Rtx50Regex();
     [GeneratedRegex(@"\bRTX\s*[234]0[1-9]0\b", RegexOptions.IgnoreCase)] private static partial Regex Rtx20To40Regex();
+
+    [GeneratedRegex(@"\bRTX\s*[23]0[1-9]0\b", RegexOptions.IgnoreCase)] private static partial Regex Rtx20Or30Regex();
 
     private static IReadOnlyList<GpuAdapter> ReadRegistry()
     {

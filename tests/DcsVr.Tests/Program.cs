@@ -107,6 +107,7 @@ DcsVr.Tests.FlightLogTests.Register();
 DcsVr.Tests.DiagnosticsTests.Register();
 DcsVr.Tests.FlownProfileTests.Register();
 DcsVr.Tests.DeploymentTests.Register();
+DcsVr.Tests.ScreenEngineTests.Register();
 DcsVr.Tests.LaunchTests.Register();
 DcsVr.Tests.ScreenTests.Register(Test, Require, Skip, workspace, root);
 DcsVr.Tests.PerceptionTests.Register();
