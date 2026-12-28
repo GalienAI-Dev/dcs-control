@@ -130,7 +130,7 @@ window.runWebSmoke = async function(userGuide) {
     for (const [key] of ui.FEATURES) { const box = $('featureCheck-'+rowOf(key)); if (box.checked !== Boolean(features[key])) { box.checked = Boolean(features[key]); box.dispatchEvent(new Event('change',{bubbles:true})); } }
   }
   try {
-    check('Real WebView2 bridge bootstrap with the features on Home',[...document.querySelectorAll('#featureList input[data-group]')].map(b => b.dataset.group).join() === 'engine,boost,quad,framegen,audio,dlss,color,far,depthboost,stability,rotation,dlss5' && !$('profilePreset'));
+    check('Real WebView2 bridge bootstrap with the features on Home',[...document.querySelectorAll('#featureList input[data-group]')].map(b => b.dataset.group).join() === 'engine,boost,quad,framegen,screenfg,audio,dlss,color,far,depthboost,stability,rotation,dlss5' && !$('profilePreset'));
     // Updates and What's new, against the host's fixtures (never the network): the settings record an earlier version,
     // so this version's notes open once at start; GitHub's fixture list offers the next patch version.
     { const until = async test => { for (let i = 0; i < 1500 && !test(); i++) await sleep(20); return test(); };
